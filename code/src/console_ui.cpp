@@ -14,6 +14,7 @@
 #endif
 
 #include "common.h"
+#include "console_output.h"
 
 namespace ledger {
 
@@ -104,10 +105,14 @@ int ConsoleUI::run() {
 bool ConsoleUI::loginScreen() {
     clearScreen();
     printBanner();
-    std::cout << "输入 0 退出系统。\n\n";
+    console::out << "输入 0 退出系统，输入 1 注册新用户。\n\n";
     const std::string username = prompt("用户名：");
     if (username == "0") {
         return false;
+    }
+    if (username == "1") {
+        registerScreen();
+        return true;
     }
     const std::string password = promptPassword();
     try {
@@ -120,6 +125,46 @@ bool ConsoleUI::loginScreen() {
         pause();
         return true;
     }
+}
+
+void ConsoleUI::registerScreen() {
+    clearScreen();
+    printBanner();
+    console::out << "注册新用户（只需要用户名、密码和权限；输入 0 返回）\n\n";
+    const std::string username = prompt("用户名（字母开头）：");
+    if (username == "0") {
+        return;
+    }
+    const std::string password = promptPassword();
+
+    Role role = Role::Employee;
+    while (true) {
+        console::out << "权限：1 员工  2 老板  3 财务\n";
+        const int choice = promptInt("权限：");
+        if (choice == 1) {
+            role = Role::Employee;
+            break;
+        }
+        if (choice == 2) {
+            role = Role::Boss;
+            break;
+        }
+        if (choice == 3) {
+            role = Role::Finance;
+            break;
+        }
+        printError("请输入 1、2 或 3。");
+    }
+
+    try {
+        const User user = app_.auth().registerUser(
+            username, password, role, makeRequestKey());
+        printSuccess("注册成功：" + user.username + "（" + roleLabel(user.role) +
+                     "），请返回登录。");
+    } catch (const AppError& error) {
+        printError(error.what());
+    }
+    pause();
 }
 
 void ConsoleUI::logout() {
@@ -142,10 +187,10 @@ const User& ConsoleUI::currentUser() const {
 }
 
 void ConsoleUI::printBanner() const {
-    std::cout << "============================================================\n";
-    std::cout << "                 多人共享记账系统\n";
-    std::cout << "          员工记账 / 预算审批 / 财务复核\n";
-    std::cout << "============================================================\n";
+    console::out << "============================================================\n";
+    console::out << "                 多人共享记账系统\n";
+    console::out << "          员工记账 / 预算审批 / 财务复核\n";
+    console::out << "============================================================\n";
 }
 
 void ConsoleUI::printUserHeader() const {
@@ -162,24 +207,24 @@ void ConsoleUI::printUserHeader() const {
         }
     } catch (const AppError&) {
     }
-    std::cout << "------------------------------------------------------------\n";
-    std::cout << "当前用户：" << user.fullName << "（" << roleLabel(user.role)
+    console::out << "------------------------------------------------------------\n";
+    console::out << "当前用户：" << user.fullName << "（" << roleLabel(user.role)
               << "，级别 " << user.accountLevel << "）\n";
-    std::cout << balanceLabel << "：" << formatMoneyYuan(balance) << "\n";
-    std::cout << "------------------------------------------------------------\n";
+    console::out << balanceLabel << "：" << formatMoneyYuan(balance) << "\n";
+    console::out << "------------------------------------------------------------\n";
 }
 
 void ConsoleUI::employeeMenu() {
     while (true) {
         clearScreen();
         printUserHeader();
-        std::cout << "1. 我的账本 / 查询\n";
-        std::cout << "2. 新增收支记录\n";
-        std::cout << "3. 修改收支记录\n";
-        std::cout << "4. 预算申请\n";
-        std::cout << "5. 统计分析\n";
-        std::cout << "6. 操作日志\n";
-        std::cout << "0. 退出登录\n";
+        console::out << "1. 我的账本 / 查询\n";
+        console::out << "2. 新增收支记录\n";
+        console::out << "3. 修改收支记录\n";
+        console::out << "4. 预算申请\n";
+        console::out << "5. 统计分析\n";
+        console::out << "6. 操作日志\n";
+        console::out << "0. 退出登录\n";
         const int choice = promptInt("请选择：");
         switch (choice) {
             case 1:
@@ -214,16 +259,16 @@ void ConsoleUI::bossMenu() {
     while (true) {
         clearScreen();
         printUserHeader();
-        std::cout << "1. 全部账本 / 查询\n";
-        std::cout << "2. 待审批预算（按优先级）\n";
-        std::cout << "3. 审批预算\n";
-        std::cout << "4. 账户管理\n";
-        std::cout << "5. 项目管理\n";
-        std::cout << "6. 统计分析\n";
-        std::cout << "7. 异常报告\n";
-        std::cout << "8. 操作日志\n";
-        std::cout << "9. 员工余额一览\n";
-        std::cout << "0. 退出登录\n";
+        console::out << "1. 全部账本 / 查询\n";
+        console::out << "2. 待审批预算（按优先级）\n";
+        console::out << "3. 审批预算\n";
+        console::out << "4. 账户管理\n";
+        console::out << "5. 项目管理\n";
+        console::out << "6. 统计分析\n";
+        console::out << "7. 异常报告\n";
+        console::out << "8. 操作日志\n";
+        console::out << "9. 员工余额一览\n";
+        console::out << "0. 退出登录\n";
         const int choice = promptInt("请选择：");
         switch (choice) {
             case 1:
@@ -270,14 +315,14 @@ void ConsoleUI::financeMenu() {
     while (true) {
         clearScreen();
         printUserHeader();
-        std::cout << "1. 全部账本 / 查询\n";
-        std::cout << "2. 预算查询\n";
-        std::cout << "3. 统计分析\n";
-        std::cout << "4. 提交异常报告\n";
-        std::cout << "5. 查看异常报告\n";
-        std::cout << "6. 操作日志\n";
-        std::cout << "7. 员工余额一览\n";
-        std::cout << "0. 退出登录\n";
+        console::out << "1. 全部账本 / 查询\n";
+        console::out << "2. 预算查询\n";
+        console::out << "3. 统计分析\n";
+        console::out << "4. 提交异常报告\n";
+        console::out << "5. 查看异常报告\n";
+        console::out << "6. 操作日志\n";
+        console::out << "7. 员工余额一览\n";
+        console::out << "0. 退出登录\n";
         const int choice = promptInt("请选择：");
         switch (choice) {
             case 1:
@@ -349,10 +394,10 @@ void ConsoleUI::queryRecords() {
     const auto records = app_.analytics().queryRecords(actor, filter);
     printRecords(records, actor.role != Role::Employee);
     if (actor.role == Role::Employee) {
-        std::cout << "本人余额：" << formatMoneyYuan(app_.records().employeeBalance(actor, actor.id))
+        console::out << "本人余额：" << formatMoneyYuan(app_.records().employeeBalance(actor, actor.id))
                   << "\n";
     } else {
-        std::cout << "公司账面余额：" << formatMoneyYuan(app_.analytics().companyBalance(actor))
+        console::out << "公司账面余额：" << formatMoneyYuan(app_.analytics().companyBalance(actor))
                   << "\n";
     }
     pause();
@@ -360,7 +405,7 @@ void ConsoleUI::queryRecords() {
 
 void ConsoleUI::addRecord() {
     const User& actor = currentUser();
-    std::cout << "\n可关联的已批准预算：\n";
+    console::out << "\n可关联的已批准预算：\n";
     const auto allBudgets = app_.budgets().list(actor, BudgetFilter{});
     std::vector<Budget> available;
     for (const Budget& budget : allBudgets) {
@@ -371,7 +416,7 @@ void ConsoleUI::addRecord() {
         }
     }
     if (available.empty()) {
-        std::cout << "（暂无已批准预算，可先不关联）\n";
+        console::out << "（暂无已批准预算，可先不关联）\n";
     } else {
         printBudgets(available, "employee");
     }
@@ -429,16 +474,16 @@ void ConsoleUI::budgetsMenu() {
         clearScreen();
         printUserHeader();
         if (role == Role::Employee) {
-            std::cout << "1. 查看我的预算申请\n";
-            std::cout << "2. 提交预算申请\n";
+            console::out << "1. 查看我的预算申请\n";
+            console::out << "2. 提交预算申请\n";
         } else if (role == Role::Boss) {
-            std::cout << "1. 查看待审批预算（按优先级）\n";
-            std::cout << "2. 查看全部预算\n";
-            std::cout << "3. 审批预算\n";
+            console::out << "1. 查看待审批预算（按优先级）\n";
+            console::out << "2. 查看全部预算\n";
+            console::out << "3. 审批预算\n";
         } else {
-            std::cout << "1. 查询全部预算申请\n";
+            console::out << "1. 查询全部预算申请\n";
         }
-        std::cout << "0. 返回\n";
+        console::out << "0. 返回\n";
         const int choice = promptInt("请选择：");
         if (choice == 0) {
             return;
@@ -518,7 +563,7 @@ void ConsoleUI::approveBudget() {
     const Budget budget = app_.budgets().get(actor, budgetId);
     printBudgetDetail(budget);
 
-    std::cout << "1. 批准\n2. 拒绝\n0. 取消\n";
+    console::out << "1. 批准\n2. 拒绝\n0. 取消\n";
     const int decision = promptInt("请选择：");
     if (decision == 0) {
         return;
@@ -549,9 +594,9 @@ void ConsoleUI::accountsMenu() {
     while (true) {
         clearScreen();
         printUserHeader();
-        std::cout << "1. 查看账户\n";
-        std::cout << "2. 创建账户\n";
-        std::cout << "0. 返回\n";
+        console::out << "1. 查看账户\n";
+        console::out << "2. 创建账户\n";
+        console::out << "0. 返回\n";
         const int choice = promptInt("请选择：");
         if (choice == 0) {
             return;
@@ -563,7 +608,7 @@ void ConsoleUI::accountsMenu() {
             const std::string username = prompt("用户名（字母开头）：");
             const std::string password = promptPassword();
             const std::string fullName = prompt("姓名：");
-            std::cout << "角色：1 员工  2 老板  3 财务\n";
+            console::out << "角色：1 员工  2 老板  3 财务\n";
             const int roleChoice = promptInt("角色：");
             Role role = Role::Employee;
             if (roleChoice == 2) {
@@ -588,10 +633,10 @@ void ConsoleUI::projectsMenu() {
     while (true) {
         clearScreen();
         printUserHeader();
-        std::cout << "1. 查看项目\n";
-        std::cout << "2. 创建项目\n";
-        std::cout << "3. 修改项目\n";
-        std::cout << "0. 返回\n";
+        console::out << "1. 查看项目\n";
+        console::out << "2. 创建项目\n";
+        console::out << "3. 修改项目\n";
+        console::out << "0. 返回\n";
         const int choice = promptInt("请选择：");
         if (choice == 0) {
             return;
@@ -634,7 +679,7 @@ void ConsoleUI::statsMenu() {
     const User& actor = currentUser();
     const std::string start = promptOptional("开始日期（回车不限）：");
     const std::string end = promptOptional("结束日期（回车不限）：");
-    std::cout << "统计维度：1 员工  2 项目  3 类别\n";
+    console::out << "统计维度：1 员工  2 项目  3 类别\n";
     const int groupChoice = promptInt("统计维度：");
     std::string groupBy = "employee";
     if (groupChoice == 2) {
@@ -669,7 +714,7 @@ void ConsoleUI::balanceOverview() {
                         formatMoney(balance)});
     }
     printTable({"ID", "姓名", "用户名", "账户级别", "余额"}, rows);
-    std::cout << "公司账面余额：" << formatMoneyYuan(app_.analytics().companyBalance(actor))
+    console::out << "公司账面余额：" << formatMoneyYuan(app_.analytics().companyBalance(actor))
               << "\n";
     app_.audit().log(actor, "查看员工余额", "账本", "", "成功",
                      "查看 " + std::to_string(employees.size()) + " 名员工的余额");
@@ -681,11 +726,11 @@ void ConsoleUI::reportsMenu() {
     while (true) {
         clearScreen();
         printUserHeader();
-        std::cout << "1. 查看异常报告\n";
+        console::out << "1. 查看异常报告\n";
         if (role == Role::Finance) {
-            std::cout << "2. 提交异常报告\n";
+            console::out << "2. 提交异常报告\n";
         }
-        std::cout << "0. 返回\n";
+        console::out << "0. 返回\n";
         const int choice = promptInt("请选择：");
         if (choice == 0) {
             return;
@@ -751,34 +796,34 @@ void ConsoleUI::printTable(const std::vector<std::string>& headers,
     }
 
     const auto border = [&]() {
-        std::cout << '+';
+        console::out << '+';
         for (std::size_t width : widths) {
-            std::cout << repeat('-', width + 2) << '+';
+            console::out << repeat('-', width + 2) << '+';
         }
-        std::cout << '\n';
+        console::out << '\n';
     };
 
     border();
-    std::cout << '|';
+    console::out << '|';
     for (std::size_t i = 0; i < headers.size(); ++i) {
-        std::cout << ' ' << padRight(headers[i], widths[i]) << " |";
+        console::out << ' ' << padRight(headers[i], widths[i]) << " |";
     }
-    std::cout << '\n';
+    console::out << '\n';
     border();
     if (rows.empty()) {
-        std::cout << "| " << padRight("（无记录）", widths.front() + 2);
+        console::out << "| " << padRight("（无记录）", widths.front() + 2);
         for (std::size_t i = 1; i < widths.size(); ++i) {
-            std::cout << " | " << padRight("", widths[i]);
+            console::out << " | " << padRight("", widths[i]);
         }
-        std::cout << " |\n";
+        console::out << " |\n";
     } else {
         for (const auto& row : rows) {
-            std::cout << '|';
+            console::out << '|';
             for (std::size_t i = 0; i < headers.size(); ++i) {
                 const std::string cell = i < row.size() ? shortText(row[i], 36) : "";
-                std::cout << ' ' << padRight(cell, widths[i]) << " |";
+                console::out << ' ' << padRight(cell, widths[i]) << " |";
             }
-            std::cout << '\n';
+            console::out << '\n';
         }
     }
     border();
@@ -911,8 +956,8 @@ void ConsoleUI::printLogs(const std::vector<OperationLog>& logs) const {
 }
 
 void ConsoleUI::printStats(const StatsResult& result) const {
-    std::cout << "统计维度：" << result.groupBy << "\n";
-    std::cout << "记录数：" << result.summary.count
+    console::out << "统计维度：" << result.groupBy << "\n";
+    console::out << "记录数：" << result.summary.count
               << "  收入：" << formatMoneyYuan(result.summary.incomeCents)
               << "  支出：" << formatMoneyYuan(result.summary.expenseCents)
               << "  净额：" << formatMoneyYuan(result.summary.netCents) << "\n";
@@ -928,54 +973,54 @@ void ConsoleUI::printStats(const StatsResult& result) const {
 }
 
 void ConsoleUI::printBudgetDetail(const Budget& budget) const {
-    std::cout << "------------------------------------------------------------\n";
-    std::cout << "预算申请 #" << budget.id << "\n";
-    std::cout << "申请人：" << budget.applicantName << "（账户级别 " << budget.applicantLevel
+    console::out << "------------------------------------------------------------\n";
+    console::out << "预算申请 #" << budget.id << "\n";
+    console::out << "申请人：" << budget.applicantName << "（账户级别 " << budget.applicantLevel
               << "）\n";
-    std::cout << "项目：" << budget.projectName << "（项目级别 " << budget.projectLevel
+    console::out << "项目：" << budget.projectName << "（项目级别 " << budget.projectLevel
               << "）\n";
-    std::cout << "优先级分数：" << budget.priorityScore() << "\n";
-    std::cout << "申请额度：" << formatMoneyYuan(budget.amountCents) << "\n";
-    std::cout << "已执行：" << formatMoneyYuan(budget.executedCents)
+    console::out << "优先级分数：" << budget.priorityScore() << "\n";
+    console::out << "申请额度：" << formatMoneyYuan(budget.amountCents) << "\n";
+    console::out << "已执行：" << formatMoneyYuan(budget.executedCents)
               << "  剩余：" << formatMoneyYuan(budget.remainingCents()) << "\n";
-    std::cout << "状态：" << budgetStatusLabel(budget.status) << "\n";
-    std::cout << "用途：" << budget.purpose << "\n";
-    std::cout << "提交时间：" << budget.submittedAt << "\n";
-    std::cout << "审批信息：" << budgetDecisionText(budget) << "\n";
-    std::cout << "------------------------------------------------------------\n";
+    console::out << "状态：" << budgetStatusLabel(budget.status) << "\n";
+    console::out << "用途：" << budget.purpose << "\n";
+    console::out << "提交时间：" << budget.submittedAt << "\n";
+    console::out << "审批信息：" << budgetDecisionText(budget) << "\n";
+    console::out << "------------------------------------------------------------\n";
 }
 
 void ConsoleUI::printSuccess(const std::string& message) const {
-    std::cout << "[成功] " << message << "\n";
+    console::out << "[成功] " << message << "\n";
 }
 
 void ConsoleUI::printInfo(const std::string& message) const {
-    std::cout << "[提示] " << message << "\n";
+    console::out << "[提示] " << message << "\n";
 }
 
 void ConsoleUI::printError(const std::string& message) const {
-    std::cout << "[错误] " << message << "\n";
+    console::out << "[错误] " << message << "\n";
 }
 
 void ConsoleUI::pause() const {
-    std::cout << "按回车继续...";
+    console::out << "按回车继续...";
     std::string line;
     std::getline(std::cin, line);
 }
 
 void ConsoleUI::clearScreen() const {
     for (int i = 0; i < 40; ++i) {
-        std::cout << '\n';
+        console::out << '\n';
     }
 }
 
 std::string ConsoleUI::prompt(const std::string& label) {
-    std::cout << label;
+    console::out << label;
     std::string line;
     if (!std::getline(std::cin, line)) {
         throw InputClosed();
     }
-    return trim(line);
+    return trim(console::fromConsole(line));
 }
 
 std::string ConsoleUI::promptOptional(const std::string& label) {
@@ -987,18 +1032,18 @@ std::string ConsoleUI::promptPassword() {
     if (!_isatty(_fileno(stdin))) {
         return prompt("密码：");
     }
-    std::cout << "密码：";
+    console::out << "密码：";
     std::string password;
     while (true) {
         const int ch = _getch();
         if (ch == 13) {
-            std::cout << '\n';
+            console::out << '\n';
             break;
         }
         if (ch == 8) {
             if (!password.empty()) {
                 password.pop_back();
-                std::cout << "\b \b";
+                console::out << "\b \b";
             }
             continue;
         }
@@ -1007,10 +1052,10 @@ std::string ConsoleUI::promptPassword() {
         }
         if (ch >= 32 && ch <= 126) {
             password.push_back(static_cast<char>(ch));
-            std::cout << '*';
+            console::out << '*';
         }
     }
-    return password;
+    return console::fromConsole(password);
 #else
     return prompt("密码：");
 #endif
@@ -1028,11 +1073,11 @@ int ConsoleUI::promptInt(const std::string& label) {
 }
 
 std::optional<BudgetStatus> ConsoleUI::promptBudgetStatus(bool allowAll) {
-    std::cout << "预算状态：";
+    console::out << "预算状态：";
     if (allowAll) {
-        std::cout << "0 全部  ";
+        console::out << "0 全部  ";
     }
-    std::cout << "1 待审批  2 已批准  3 已拒绝  4 部分执行  5 已执行\n";
+    console::out << "1 待审批  2 已批准  3 已拒绝  4 部分执行  5 已执行\n";
     while (true) {
         const int choice = promptInt("状态：");
         if (allowAll && choice == 0) {
@@ -1127,14 +1172,14 @@ std::string ConsoleUI::promptDateTime(const std::string& label,
 }
 
 std::string ConsoleUI::promptCategory(const std::string& defaultValue) {
-    std::cout << "常用类别：";
+    console::out << "常用类别：";
     for (std::size_t i = 0; i < kCategories.size(); ++i) {
         if (i > 0) {
-            std::cout << "、";
+            console::out << "、";
         }
-        std::cout << kCategories[i];
+        console::out << kCategories[i];
     }
-    std::cout << "\n";
+    console::out << "\n";
     while (true) {
         const std::string text = prompt("类别 [" + defaultValue + "]：");
         const std::string value = text.empty() ? defaultValue : text;
@@ -1148,7 +1193,7 @@ std::string ConsoleUI::promptCategory(const std::string& defaultValue) {
 std::optional<long long> ConsoleUI::promptBudgetLink(
     std::optional<long long> currentBudget) {
     if (currentBudget.has_value()) {
-        std::cout << "当前关联预算：#" << *currentBudget << "\n";
+        console::out << "当前关联预算：#" << *currentBudget << "\n";
         const std::string text = promptOptional(
             "预算编号（回车保留，0 取消关联，其他数字改为新预算）：");
         if (text.empty()) {

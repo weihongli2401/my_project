@@ -1,5 +1,5 @@
 CXX ?= g++
-CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -O2 -Iinclude -Isrc
+CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -O2 -finput-charset=UTF-8 -fexec-charset=UTF-8 -Iinclude -Isrc
 # 本机 MSYS2 的 SQLite 安装位置；其他环境可在命令行覆盖：
 #   make SQLITE_CFLAGS=... SQLITE_LIBS=...
 SQLITE_CFLAGS ?= -ID:/projects/msys2/mingw64/include

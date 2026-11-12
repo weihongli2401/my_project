@@ -19,6 +19,7 @@ private:
     std::optional<User> current_;
 
     bool loginScreen();
+    void registerScreen();
     void employeeMenu();
     void bossMenu();
     void financeMenu();

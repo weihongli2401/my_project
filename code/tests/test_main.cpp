@@ -84,6 +84,22 @@ int main() {
         const User charlieLogin = app.auth().login("charlie", "Charlie@123");
         check(charlieLogin.id == charlie.id, "新账户可登录");
 
+        const User dave = app.auth().registerUser(
+            "dave", "Dave@123", Role::Employee, key("register-dave"));
+        check(dave.username == "dave" && dave.accountLevel == 1,
+              "注册接口创建员工账户");
+        const User daveLogin = app.auth().login("dave", "Dave@123");
+        check(daveLogin.id == dave.id, "注册账户可登录");
+        expectThrows<ConflictError>(
+            [&]() {
+                app.auth().registerUser("dave", "Other@123", Role::Employee,
+                                        key("register-dup"));
+            },
+            "重复用户名注册被拒绝");
+        const User registeredBoss = app.auth().registerUser(
+            "boss2", "Boss2@123", Role::Boss, key("register-boss"));
+        check(registeredBoss.accountLevel == 3, "注册权限对应默认账户级别");
+
         expectThrows<PermissionDenied>(
             [&]() {
                 app.admin().createUser(alice, "eve", "Eve@123", "越权账户",

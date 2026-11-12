@@ -40,6 +40,16 @@ mingw32-make \
 ./ledger_app.exe --db data/my_ledger.db
 ```
 
+如果终端中文显示异常，可以显式指定编码：
+
+```bash
+./ledger_app.exe --encoding gbk    # 中文 Windows 控制台
+./ledger_app.exe --encoding utf8   # UTF-8 终端
+./ledger_app.exe --encoding auto   # 默认：真实控制台按当前代码页，重定向时用 UTF-8
+```
+
+程序内部统一使用 UTF-8，输出到控制台时按当前代码页转换，输入时再转换回 UTF-8。
+
 ## 3. 默认账户
 
 | 角色 | 用户名 | 密码 |
@@ -50,6 +60,18 @@ mingw32-make \
 | 员工 | `bob` | `Bob@123` |
 
 老板账户同时承担管理员职责：创建账户、设定账户角色与级别、创建和修改项目。
+
+### 注册新用户
+
+登录页输入 `1` 进入注册界面。按需求只填写三项：
+
+1. 用户名
+2. 密码
+3. 权限（1 员工 / 2 老板 / 3 财务）
+
+注册时按权限自动设置默认账户级别：员工 1 级、财务 2 级、老板 3 级；姓名默认使用用户名。注册成功后返回登录页，用新账户登录即可。
+
+> 当前注册允许直接选择老板/财务权限，这是按实验要求的简化设计；生产系统应限制可注册的角色，并由管理员审核。
 
 ## 4. 功能范围
 
@@ -104,6 +126,7 @@ code/
 │   ├── security.h        SHA-256 与口令散列
 │   ├── audit.h           操作日志写入
 │   ├── services.h        业务服务接口
+│   ├── console_output.h  控制台编码转换与输出包装
 │   └── console_ui.h      控制台界面
 ├── src/
 │   ├── main.cpp          程序入口、命令行参数
@@ -112,7 +135,7 @@ code/
 │   ├── database.cpp      SQLite 封装与建表
 │   ├── security.cpp      SHA-256 + 加盐迭代散列
 │   ├── audit.cpp         日志写入
-│   ├── auth_service.cpp  登录/登出
+│   ├── auth_service.cpp  登录/注册/登出
 │   ├── admin_service.cpp 账户和项目
 │   ├── budget_service.cpp 预算提交、审批、执行额重算
 │   ├── record_service.cpp 收支记录、余额
@@ -120,6 +143,7 @@ code/
 │   ├── analytics_service.cpp 查询与统计
 │   ├── log_service.cpp   日志查询
 │   ├── application.cpp   服务装配、权限、种子数据、重复请求
+│   ├── console_output.cpp 控制台编码转换
 │   ├── console_ui.cpp    控制台菜单和表格
 │   └── row_mappers.h     SQLite 行到模型的映射
 ├── tests/
@@ -162,6 +186,7 @@ mingw32-make test
 
 - 口令散列、金额解析/格式化、日期范围；
 - 登录失败、角色越权；
+- 注册新用户、重复用户名、注册权限对应的默认级别；
 - 老板创建账户/项目，员工不能创建；
 - 收支记录新增、修改、余额、跨员工访问拒绝；
 - 预算提交、审批、拒绝理由、重复审批、状态流转；
@@ -176,7 +201,7 @@ mingw32-make test
 | 实验三要求 | 实现 |
 |---|---|
 | 用 C++ 实现实验二设计 | C++17 面向对象实现，类/包/用例/时序的业务含义已落到服务和菜单 |
-| 代码量大于 1500 行 | 应用源代码与头文件共 4707 行（不含测试），见 `wc -l` |
+| 代码量大于 1500 行 | 应用源代码与头文件共 5060 行（不含测试），见 `wc -l` |
 | 不强制图形界面 | 控制台交互界面 |
 | 遵守代码风格 | `-Wall -Wextra -Wpedantic` 无警告编译 |
 | 使用构建工具 | Makefile |

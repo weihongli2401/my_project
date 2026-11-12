@@ -5,6 +5,7 @@
 #include "common.h"
 #include "row_mappers.h"
 #include "security.h"
+#include "validation_helpers.h"
 
 namespace ledger {
 
@@ -45,6 +46,59 @@ User AuthService::login(const std::string& username, const std::string& password
 
     audit_.log(user, "登录", "会话", std::to_string(user.id), "成功",
                user.fullName + " 登录系统");
+    return user;
+}
+
+User AuthService::registerUser(const std::string& username,
+                              const std::string& password,
+                              Role role,
+                              const std::string& requestKey) {
+    const std::string usernameValue = validation::username(username);
+    const std::string passwordValue = validation::password(password);
+    const int accountLevel =
+        role == Role::Boss ? 3 : (role == Role::Finance ? 2 : 1);
+
+    auto existing = database_.prepare(
+        "SELECT id FROM users WHERE username = ? COLLATE NOCASE");
+    existing.bind(1, usernameValue);
+    if (existing.step()) {
+        throw ConflictError("该用户名已经存在。");
+    }
+
+    const std::string salt = generateSalt();
+    const std::string hash = security::hashPassword(passwordValue, salt);
+    const std::string createdAt = nowTimestamp();
+
+    Transaction transaction(database_);
+    consumeRequestKey(database_, requestKey, 0, "注册账户");
+    auto insert = database_.prepare(
+        "INSERT INTO users (username, password_hash, password_salt, full_name, "
+        "role, account_level, active, created_at, created_by) "
+        "VALUES (?, ?, ?, ?, ?, ?, 1, ?, NULL)");
+    insert.bind(1, usernameValue);
+    insert.bind(2, hash);
+    insert.bind(3, salt);
+    insert.bind(4, usernameValue);
+    insert.bind(5, roleToDb(role));
+    insert.bind(6, accountLevel);
+    insert.bind(7, createdAt);
+    insert.step();
+    const long long userId = database_.lastInsertId();
+
+    auto query = database_.prepare(
+        "SELECT id, username, full_name, role, account_level, active, created_at "
+        "FROM users WHERE id = ?");
+    query.bind(1, userId);
+    query.step();
+    User user = rows::user(query);
+
+    audit_.log(std::nullopt, "注册账户", "用户", std::to_string(userId), "成功",
+               "注册" + roleLabel(role) + "账户 " + usernameValue, "",
+               auditJson({{"username", usernameValue},
+                          {"role", roleToDb(role)},
+                          {"account_level", std::to_string(accountLevel)}}),
+               usernameValue, roleToDb(role));
+    transaction.commit();
     return user;
 }
 

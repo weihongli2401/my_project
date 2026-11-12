@@ -26,6 +26,10 @@ class AuthService {
 public:
     AuthService(Database& database, AuditLogger& audit);
     User login(const std::string& username, const std::string& password);
+    User registerUser(const std::string& username,
+                      const std::string& password,
+                      Role role,
+                      const std::string& requestKey = "");
     void logout(const User& actor);
 
 private:

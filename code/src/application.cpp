@@ -71,7 +71,11 @@ void consumeRequestKey(Database& database,
         throw AppError("重复请求检查失败。");
     }
     sqlite3_bind_text(statement, 1, key.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int64(statement, 2, actorId);
+    if (actorId > 0) {
+        sqlite3_bind_int64(statement, 2, actorId);
+    } else {
+        sqlite3_bind_null(statement, 2);
+    }
     sqlite3_bind_text(statement, 3, action.c_str(), -1, SQLITE_TRANSIENT);
     const std::string now = nowTimestamp();
     sqlite3_bind_text(statement, 4, now.c_str(), -1, SQLITE_TRANSIENT);
