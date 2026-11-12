@@ -35,6 +35,7 @@ private:
     void approveBudget();
 
     void accountsMenu();
+    void editAccount();
     void projectsMenu();
     void statsMenu();
     void balanceOverview();
@@ -63,7 +64,7 @@ private:
 
     std::string prompt(const std::string& label);
     std::string promptOptional(const std::string& label);
-    std::string promptPassword();
+    std::string promptPassword(const std::string& label = "密码：");
     int promptInt(const std::string& label);
     std::optional<BudgetStatus> promptBudgetStatus(bool allowAll);
     std::string promptDirection();

@@ -55,6 +55,14 @@ public:
     std::vector<User> listUsers(const User& actor);
     std::vector<User> listEmployees(const User& actor);
     User findUserByUsername(const std::string& username);
+    User updateUser(const User& actor,
+                    long long userId,
+                    const std::string& fullName,
+                    Role role,
+                    int accountLevel,
+                    bool active,
+                    const std::string& newPassword = "",
+                    const std::string& requestKey = "");
 
     Project createProject(const User& actor,
                           const std::string& code,

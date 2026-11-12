@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cctype>
 #include <cstdlib>
@@ -414,6 +415,7 @@ std::string jsonEscape(const std::string& value) {
 }
 
 std::string makeRequestKey() {
+    static std::atomic<unsigned long long> counter{0};
     const auto now = std::chrono::high_resolution_clock::now().time_since_epoch();
     const long long nanos =
         std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
@@ -421,7 +423,8 @@ std::string makeRequestKey() {
     std::mt19937_64 generator(device());
     std::uniform_int_distribution<unsigned long long> distribution;
     std::ostringstream stream;
-    stream << std::hex << nanos << '-' << distribution(generator);
+    stream << std::hex << nanos << '-' << distribution(generator) << '-'
+           << counter.fetch_add(1);
     return stream.str();
 }
 

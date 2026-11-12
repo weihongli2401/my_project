@@ -107,6 +107,49 @@ int main() {
             },
             "员工不能创建账户");
 
+        // 模拟“插入阶段失败”：created_by 指向不存在的用户，触发外键失败。
+        // 事务必须完整回滚，随后同名重试应当成功。
+        User fakeBoss = boss;
+        fakeBoss.id = 999999;
+        expectThrows<AppError>(
+            [&]() {
+                app.admin().createUser(fakeBoss, "ghost", "Ghost@123", "Ghost",
+                                       Role::Employee, 1, key("ghost-fail"));
+            },
+            "创建过程中的数据库错误被回滚");
+        const std::string sameKey = key("ghost-same-key");
+        expectThrows<AppError>(
+            [&]() {
+                app.admin().createUser(fakeBoss, "ghost2", "Ghost2@123", "Ghost2",
+                                       Role::Employee, 1, sameKey);
+            },
+            "同一请求键在失败时被回滚");
+        const User ghost = app.admin().createUser(
+            boss, "ghost2", "Ghost2@123", "Ghost2", Role::Employee, 1,
+            sameKey);
+        check(ghost.username == "ghost2", "失败后同名同键重试成功");
+
+        const User updatedGhost = app.admin().updateUser(
+            boss, ghost.id, "Ghost2 改名", Role::Finance, 3, true,
+            "GhostNew@123", key("update-ghost"));
+        check(updatedGhost.role == Role::Finance && updatedGhost.accountLevel == 3,
+              "老板修改账户权限");
+        const User ghostNewLogin = app.auth().login("ghost2", "GhostNew@123");
+        check(ghostNewLogin.id == ghost.id, "修改密码后可用新密码登录");
+        expectThrows<PermissionDenied>(
+            [&]() {
+                app.admin().updateUser(alice, ghost.id, "越权修改", Role::Employee,
+                                       1, true, "", key("bad-update"));
+            },
+            "员工不能修改账户");
+        expectThrows<ValidationError>(
+            [&]() {
+                app.admin().updateUser(boss, boss.id, boss.fullName, Role::Employee,
+                                       boss.accountLevel, true, "",
+                                       key("self-demote"));
+            },
+            "老板不能取消自己的权限");
+
         const Project projectMarketing = app.admin().listProjects(boss)[0];
         const Project projectResearch = app.admin().listProjects(boss)[1];
         const Project projectAdmin = app.admin().listProjects(boss)[2];

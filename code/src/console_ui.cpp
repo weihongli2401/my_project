@@ -128,43 +128,53 @@ bool ConsoleUI::loginScreen() {
 }
 
 void ConsoleUI::registerScreen() {
-    clearScreen();
-    printBanner();
-    console::out << "注册新用户（只需要用户名、密码和权限；输入 0 返回）\n\n";
-    const std::string username = prompt("用户名（字母开头）：");
-    if (username == "0") {
-        return;
-    }
-    const std::string password = promptPassword();
-
-    Role role = Role::Employee;
     while (true) {
-        console::out << "权限：1 员工  2 老板  3 财务\n";
-        const int choice = promptInt("权限：");
-        if (choice == 1) {
-            role = Role::Employee;
-            break;
+        clearScreen();
+        printBanner();
+        console::out << "注册新用户（只需要用户名、密码和权限；输入 0 返回）\n\n";
+        const std::string username = prompt("用户名（字母开头）：");
+        if (username == "0") {
+            return;
         }
-        if (choice == 2) {
-            role = Role::Boss;
-            break;
-        }
-        if (choice == 3) {
-            role = Role::Finance;
-            break;
-        }
-        printError("请输入 1、2 或 3。");
-    }
+        const std::string password = promptPassword();
 
-    try {
-        const User user = app_.auth().registerUser(
-            username, password, role, makeRequestKey());
-        printSuccess("注册成功：" + user.username + "（" + roleLabel(user.role) +
-                     "），请返回登录。");
-    } catch (const AppError& error) {
-        printError(error.what());
+        Role role = Role::Employee;
+        while (true) {
+            console::out << "权限：1 员工  2 老板  3 财务\n";
+            const int choice = promptInt("权限：");
+            if (choice == 1) {
+                role = Role::Employee;
+                break;
+            }
+            if (choice == 2) {
+                role = Role::Boss;
+                break;
+            }
+            if (choice == 3) {
+                role = Role::Finance;
+                break;
+            }
+            printError("请输入 1、2 或 3。");
+        }
+
+        try {
+            const User user = app_.auth().registerUser(
+                username, password, role, makeRequestKey());
+            printSuccess("注册成功：" + user.username + "（" + roleLabel(user.role) +
+                         "），请返回登录。");
+            pause();
+            return;
+        } catch (const ConflictError& error) {
+            printError(error.what());
+            printInfo("如果这是刚才创建成功的账户，请直接登录；如需修改权限，"
+                      "请让老板在“账户管理”中修改。");
+            pause();
+        } catch (const AppError& error) {
+            printError(error.what());
+            printInfo("可以修改输入后重试；输入用户名 0 返回登录页。");
+            pause();
+        }
     }
-    pause();
 }
 
 void ConsoleUI::logout() {
@@ -596,6 +606,7 @@ void ConsoleUI::accountsMenu() {
         printUserHeader();
         console::out << "1. 查看账户\n";
         console::out << "2. 创建账户\n";
+        console::out << "3. 修改账户权限/密码\n";
         console::out << "0. 返回\n";
         const int choice = promptInt("请选择：");
         if (choice == 0) {
@@ -605,28 +616,125 @@ void ConsoleUI::accountsMenu() {
             printUsers(app_.admin().listUsers(currentUser()));
             pause();
         } else if (choice == 2) {
-            const std::string username = prompt("用户名（字母开头）：");
-            const std::string password = promptPassword();
-            const std::string fullName = prompt("姓名：");
-            console::out << "角色：1 员工  2 老板  3 财务\n";
-            const int roleChoice = promptInt("角色：");
-            Role role = Role::Employee;
-            if (roleChoice == 2) {
-                role = Role::Boss;
-            } else if (roleChoice == 3) {
-                role = Role::Finance;
+            try {
+                const std::string username = prompt("用户名（字母开头）：");
+                const std::string password = promptPassword();
+                const std::string fullName = prompt("姓名：");
+                console::out << "角色：1 员工  2 老板  3 财务\n";
+                const int roleChoice = promptInt("角色：");
+                Role role = Role::Employee;
+                if (roleChoice == 2) {
+                    role = Role::Boss;
+                } else if (roleChoice == 3) {
+                    role = Role::Finance;
+                }
+                const int level = promptInt("账户级别（1-3）：");
+                const User user = app_.admin().createUser(
+                    currentUser(), username, password, fullName, role, level,
+                    makeRequestKey());
+                printSuccess("已创建账户 " + user.username + "（" +
+                             roleLabel(user.role) + "）");
+                pause();
+            } catch (const ConflictError& error) {
+                printError(error.what());
+                printInfo("如该账户是刚才创建成功的，可在“3. 修改账户权限/密码”中修改；"
+                          "否则请换一个用户名。");
+                pause();
+            } catch (const AppError& error) {
+                printError(error.what());
+                printInfo("本次没有创建账户；可以直接重新选择“2. 创建账户”重试。");
+                pause();
             }
-            const int level = promptInt("账户级别（1-3）：");
-            const User user = app_.admin().createUser(
-                currentUser(), username, password, fullName, role, level,
-                makeRequestKey());
-            printSuccess("已创建账户 " + user.username + "（" + roleLabel(user.role) + "）");
-            pause();
+        } else if (choice == 3) {
+            editAccount();
         } else {
             printError("没有这个菜单项。");
             pause();
         }
     }
+}
+
+void ConsoleUI::editAccount() {
+    const auto users = app_.admin().listUsers(currentUser());
+    printUsers(users);
+    const long long userId = promptInt("要修改的账户编号（0 取消）：");
+    if (userId == 0) {
+        return;
+    }
+
+    const User* target = nullptr;
+    for (const User& user : users) {
+        if (user.id == userId) {
+            target = &user;
+            break;
+        }
+    }
+    if (target == nullptr) {
+        printError("没有这个账户编号。");
+        pause();
+        return;
+    }
+
+    console::out << "当前账户：" << target->username << "，姓名：" << target->fullName
+                 << "，权限：" << roleLabel(target->role)
+                 << "，级别：" << target->accountLevel
+                 << "，状态：" << (target->active ? "启用" : "停用") << "\n";
+
+    Role role = target->role;
+    while (true) {
+        console::out << "新权限：1 员工  2 老板  3 财务  0 保持当前\n";
+        const int choice = promptInt("新权限：");
+        if (choice == 0) {
+            break;
+        }
+        if (choice == 1) {
+            role = Role::Employee;
+            break;
+        }
+        if (choice == 2) {
+            role = Role::Boss;
+            break;
+        }
+        if (choice == 3) {
+            role = Role::Finance;
+            break;
+        }
+        printError("请输入 0、1、2 或 3。");
+    }
+
+    const std::string levelText = promptOptional(
+        "新级别（1-3，回车保持 " + std::to_string(target->accountLevel) + "）：");
+    const int level = levelText.empty() ? target->accountLevel
+                                        : parseInt(levelText, "账户级别");
+    if (level < 1 || level > 3) {
+        throw ValidationError("账户级别必须是 1、2 或 3。");
+    }
+
+    const std::string activeText = promptOptional(
+        "状态（1 启用 / 0 停用，回车保持当前）：");
+    bool active = target->active;
+    if (!activeText.empty()) {
+        if (activeText != "0" && activeText != "1") {
+            throw ValidationError("状态只能是 0 或 1。");
+        }
+        active = activeText == "1";
+    }
+
+    const std::string fullName = promptOptional(
+        "姓名（回车保持 " + target->fullName + "）：");
+    const std::string nameValue = fullName.empty() ? target->fullName : fullName;
+    const std::string newPassword = promptPassword("新密码（回车保持当前密码）：");
+
+    try {
+        const User updated = app_.admin().updateUser(
+            currentUser(), userId, nameValue, role, level, active, newPassword,
+            makeRequestKey());
+        printSuccess("已修改账户 " + updated.username + "（" + roleLabel(updated.role) +
+                     "，级别 " + std::to_string(updated.accountLevel) + "）");
+    } catch (const AppError& error) {
+        printError(error.what());
+    }
+    pause();
 }
 
 void ConsoleUI::projectsMenu() {
@@ -1027,12 +1135,12 @@ std::string ConsoleUI::promptOptional(const std::string& label) {
     return prompt(label);
 }
 
-std::string ConsoleUI::promptPassword() {
+std::string ConsoleUI::promptPassword(const std::string& label) {
 #ifdef _WIN32
     if (!_isatty(_fileno(stdin))) {
-        return prompt("密码：");
+        return prompt(label);
     }
-    console::out << "密码：";
+    console::out << label;
     std::string password;
     while (true) {
         const int ch = _getch();
@@ -1057,7 +1165,7 @@ std::string ConsoleUI::promptPassword() {
     }
     return console::fromConsole(password);
 #else
-    return prompt("密码：");
+    return prompt(label);
 #endif
 }
 

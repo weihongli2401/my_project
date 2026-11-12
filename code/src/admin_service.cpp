@@ -98,6 +98,79 @@ std::vector<User> AdminService::listEmployees(const User& actor) {
     return users;
 }
 
+User AdminService::updateUser(const User& actor,
+                              long long userId,
+                              const std::string& fullName,
+                              Role role,
+                              int accountLevel,
+                              bool active,
+                              const std::string& newPassword,
+                              const std::string& requestKey) {
+    requireBoss(actor);
+    const std::string nameValue = validation::requireText(fullName, "姓名", 40);
+    if (accountLevel < 1 || accountLevel > 3) {
+        throw ValidationError("账户级别必须是 1、2 或 3。");
+    }
+    if (userId == actor.id && (role != Role::Boss || !active)) {
+        throw ValidationError("不能取消自己的老板权限或停用自己的账户。");
+    }
+    const std::string passwordValue =
+        newPassword.empty() ? std::string() : validation::password(newPassword);
+
+    Transaction transaction(database_);
+    auto query = database_.prepare(
+        "SELECT id, username, full_name, role, account_level, active, created_at "
+        "FROM users WHERE id = ?");
+    query.bind(1, userId);
+    if (!query.step()) {
+        throw NotFoundError("账户不存在。");
+    }
+    User before = rows::user(query);
+    consumeRequestKey(database_, requestKey, actor.id, "修改账户");
+
+    auto update = database_.prepare(
+        "UPDATE users SET full_name = ?, role = ?, account_level = ?, active = ? "
+        "WHERE id = ?");
+    update.bind(1, nameValue);
+    update.bind(2, roleToDb(role));
+    update.bind(3, accountLevel);
+    update.bind(4, active ? 1 : 0);
+    update.bind(5, userId);
+    update.step();
+
+    if (!passwordValue.empty()) {
+        const std::string salt = generateSalt();
+        const std::string hash = security::hashPassword(passwordValue, salt);
+        auto passwordUpdate = database_.prepare(
+            "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?");
+        passwordUpdate.bind(1, hash);
+        passwordUpdate.bind(2, salt);
+        passwordUpdate.bind(3, userId);
+        passwordUpdate.step();
+    }
+
+    auto updatedQuery = database_.prepare(
+        "SELECT id, username, full_name, role, account_level, active, created_at "
+        "FROM users WHERE id = ?");
+    updatedQuery.bind(1, userId);
+    updatedQuery.step();
+    User after = rows::user(updatedQuery);
+
+    audit_.log(actor, "修改账户", "用户", std::to_string(userId), "成功",
+               "修改账户 " + before.username,
+               auditJson({{"full_name", before.fullName},
+                          {"role", roleToDb(before.role)},
+                          {"account_level", std::to_string(before.accountLevel)},
+                          {"active", before.active ? "1" : "0"}}),
+               auditJson({{"full_name", after.fullName},
+                          {"role", roleToDb(after.role)},
+                          {"account_level", std::to_string(after.accountLevel)},
+                          {"active", after.active ? "1" : "0"},
+                          {"password_changed", passwordValue.empty() ? "0" : "1"}}));
+    transaction.commit();
+    return after;
+}
+
 User AdminService::findUserByUsername(const std::string& username) {
     auto statement = database_.prepare(
         "SELECT id, username, full_name, role, account_level, active, created_at "
