@@ -819,9 +819,10 @@ void ConsoleUI::balanceOverview() {
                         employee.fullName,
                         employee.username,
                         std::to_string(employee.accountLevel),
+                        employee.active ? "启用" : "停用",
                         formatMoney(balance)});
     }
-    printTable({"ID", "姓名", "用户名", "账户级别", "余额"}, rows);
+    printTable({"ID", "姓名", "用户名", "账户级别", "状态", "余额"}, rows);
     console::out << "公司账面余额：" << formatMoneyYuan(app_.analytics().companyBalance(actor))
               << "\n";
     app_.audit().log(actor, "查看员工余额", "账本", "", "成功",
@@ -919,11 +920,12 @@ void ConsoleUI::printTable(const std::vector<std::string>& headers,
     console::out << '\n';
     border();
     if (rows.empty()) {
-        console::out << "| " << padRight("（无记录）", widths.front() + 2);
-        for (std::size_t i = 1; i < widths.size(); ++i) {
-            console::out << " | " << padRight("", widths[i]);
+        console::out << '|';
+        for (std::size_t i = 0; i < widths.size(); ++i) {
+            const std::string cell = i == 0 ? "（无记录）" : "";
+            console::out << ' ' << padRight(cell, widths[i]) << " |";
         }
-        console::out << " |\n";
+        console::out << '\n';
     } else {
         for (const auto& row : rows) {
             console::out << '|';
@@ -1234,9 +1236,10 @@ std::optional<long long> ConsoleUI::chooseEmployee() {
         rows.push_back({std::to_string(user.id),
                         user.fullName,
                         user.username,
-                        std::to_string(user.accountLevel)});
+                        std::to_string(user.accountLevel),
+                        user.active ? "启用" : "停用"});
     }
-    printTable({"ID", "姓名", "用户名", "账户级别"}, rows);
+    printTable({"ID", "姓名", "用户名", "账户级别", "状态"}, rows);
     const int choice = promptInt("员工编号（0 表示全部）：");
     if (choice == 0) {
         return std::nullopt;

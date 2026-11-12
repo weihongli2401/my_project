@@ -89,8 +89,8 @@ std::vector<User> AdminService::listEmployees(const User& actor) {
     requireStaff(actor);
     auto statement = database_.prepare(
         "SELECT id, username, full_name, role, account_level, active, created_at "
-        "FROM users WHERE role = 'employee' AND active = 1 "
-        "ORDER BY account_level DESC, id");
+        "FROM users WHERE role = 'employee' "
+        "ORDER BY active DESC, account_level DESC, id");
     std::vector<User> users;
     while (statement.step()) {
         users.push_back(rows::user(statement));
