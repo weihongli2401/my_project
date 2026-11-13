@@ -1,6 +1,11 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "ledger/application/services.h"
 #include "ledger/infrastructure/seed.h"
@@ -16,6 +21,39 @@ using namespace ledger;
 namespace {
 
 constexpr const char* kVersion = "1.0.0";
+
+std::string argumentToUtf8(const char* value) {
+    if (value == nullptr) {
+        return {};
+    }
+#ifdef _WIN32
+    // MinGW 的 argv 通常是系统 ANSI（中文 Windows 为 GBK）；
+    // MSYS2/Git Bash 可能已是 UTF-8。先尝试 UTF-8，失败再按 ACP。
+    UINT codePage = CP_UTF8;
+    int wideLength = MultiByteToWideChar(
+        CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, nullptr, 0);
+    if (wideLength <= 0) {
+        codePage = CP_ACP;
+        wideLength = MultiByteToWideChar(codePage, 0, value, -1, nullptr, 0);
+    }
+    if (wideLength <= 0) {
+        return std::string(value);
+    }
+    std::wstring wide(static_cast<std::size_t>(wideLength), L'\0');
+    MultiByteToWideChar(codePage, 0, value, -1, wide.data(), wideLength);
+    const int utf8Length = WideCharToMultiByte(
+        CP_UTF8, 0, wide.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    if (utf8Length <= 0) {
+        return std::string(value);
+    }
+    std::string result(static_cast<std::size_t>(utf8Length - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, result.data(), utf8Length,
+                        nullptr, nullptr);
+    return result;
+#else
+    return std::string(value);
+#endif
+}
 
 void printHelp(presentation::ConsoleIO& io) {
     io.writeLine("多人共享记账系统 v2（控制台版）");
@@ -55,8 +93,14 @@ int main(int argc, char** argv) {
     bool showVersion = false;
     std::string argumentError;
 
+    std::vector<std::string> arguments;
+    arguments.reserve(static_cast<std::size_t>(argc));
+    for (int i = 0; i < argc; ++i) {
+        arguments.push_back(argumentToUtf8(argv[i]));
+    }
+
     for (int i = 1; i < argc; ++i) {
-        const std::string argument = argv[i];
+        const std::string argument = arguments[static_cast<std::size_t>(i)];
         if (argument == "--help" || argument == "-h") {
             showHelp = true;
             continue;
@@ -74,7 +118,7 @@ int main(int argc, char** argv) {
                 argumentError = "--db 后面需要数据库路径。";
                 break;
             }
-            databasePath = argv[++i];
+            databasePath = arguments[static_cast<std::size_t>(++i)];
             continue;
         }
         if (argument == "--encoding") {
@@ -82,7 +126,7 @@ int main(int argc, char** argv) {
                 argumentError = "--encoding 后面需要 auto、utf8 或 gbk。";
                 break;
             }
-            encodingName = argv[++i];
+            encodingName = arguments[static_cast<std::size_t>(++i)];
             continue;
         }
         argumentError = "未知参数：" + argument;

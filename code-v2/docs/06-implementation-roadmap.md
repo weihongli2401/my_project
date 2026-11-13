@@ -63,6 +63,12 @@
 - [x] EOF、空输入、返回/取消；
 - [x] auto/utf8/gbk 编码。
 
+### 测试辅助
+
+- [x] `tools/reset-data.ps1`：删除默认/指定/全部测试数据库；
+- [x] `tools/reset-data.bat`：Windows 双击/命令行入口；
+- [x] 删除后调用 `--check` 重新建库和写入默认账户。
+
 ### 验证
 
 - [x] `mingw32-make test` 通过；

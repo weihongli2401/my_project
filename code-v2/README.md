@@ -22,6 +22,41 @@ mingw32-make
 ./ledger_v2.exe
 ```
 
+## 重置测试数据
+
+仅用于测试，不是软件内部功能：
+
+```bat
+tools\reset-data.bat -Force
+```
+
+默认删除 `data/ledger-v2.db` 及其 `-wal/-shm/-journal`，然后调用 `--check` 重新初始化默认账户和项目。
+
+清空 `data/` 下所有测试数据库：
+
+```bat
+tools\reset-data.bat -All -Force
+```
+
+指定数据库：
+
+```bat
+tools\reset-data.bat -Database my-test.db -Force
+```
+
+只删除、不重新初始化：
+
+```bat
+tools\reset-data.bat -All -Force -NoInitialize
+```
+
+注意：
+
+- 脚本只删除 `data/` 下的 SQLite 文件，不删除代码；
+- 建议先关闭正在运行的程序；
+- 不加 `-Force` 时会要求输入 `y` 确认；
+- 如果 `ledger_v2.exe` 还没编译，先执行 `mingw32-make`。
+
 自检：
 
 ```bash
@@ -117,6 +152,8 @@ code-v2/
 ├── include/ledger/core|domain|application|infrastructure|presentation
 ├── src/
 ├── tests/framework_tests.cpp
+├── tools/reset-data.ps1
+├── tools/reset-data.bat
 ├── data/
 ├── Makefile
 └── README.md

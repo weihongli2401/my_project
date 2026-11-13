@@ -174,10 +174,17 @@ core::Result<std::shared_ptr<SqliteDatabase>> SqliteDatabase::open(
     }
 
     sqlite3* raw = nullptr;
+#ifdef _WIN32
+    // SQLite 的 open_v2 对 UTF-8 绝对路径的支持依赖构建选项；
+    // 使用 open16 直接传 UTF-16 路径，保证中文路径可用。
+    const std::wstring widePath = utf8ToWide(path);
+    const int result = sqlite3_open16(widePath.c_str(), &raw);
+#else
     const int result = sqlite3_open_v2(
         path.c_str(), &raw,
         SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
         nullptr);
+#endif
     if (result != SQLITE_OK) {
         const std::string message = sqliteError(raw);
         if (raw != nullptr) {

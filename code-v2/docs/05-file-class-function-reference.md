@@ -270,7 +270,7 @@
 
 | 名称 | 行为 |
 |---|---|
-| `SqliteDatabase::open` | UTF-8 路径、创建父目录、打开 SQLite、启用外键、初始化 schema |
+| `SqliteDatabase::open` | UTF-8 路径、创建父目录、打开 SQLite（Windows 用 `sqlite3_open16` 支持中文绝对路径）、启用外键、初始化 schema |
 | 析构 | 关闭连接 |
 | `raw` | sqlite3* |
 | `execute` | sqlite3_exec，失败返回 Database 错误 |
@@ -396,6 +396,7 @@
 
 | 函数 | 行为 |
 |---|---|
+| `argumentToUtf8` | Windows 下把 argv 从 UTF-8 或系统 ANSI 转为内部 UTF-8，支持中文绝对路径 |
 | `printHelp` | 打印用法、编码、默认账户 |
 | `parseEncoding` | auto/utf8/gbk -> StdConsoleIO::Encoding；非法返回错误 |
 | `main` | 解析参数、初始化编码、打开 DB、seed、装配 SqliteUnitOfWorkFactory/Sha256PasswordHasher/SystemClock/ApplicationServices/ConsoleApp |
@@ -442,9 +443,11 @@
 | `docs/04-budget-state-machine.md` | 五状态/执行推导/优先级 |
 | `docs/05-file-class-function-reference.md` | 本文件 |
 | `docs/06-implementation-roadmap.md` | 完成状态/后续边界 |
-| `README.md` | 编译/运行/功能/目录 |
-| `.gitignore` | 忽略对象、可执行文件、数据库 |
+| `README.md` | 编译/运行/功能/目录/重置脚本 |
+| `.gitignore` | 忽略对象、可执行文件、数据库、依赖文件 |
 | `data/.gitkeep` | 保留数据目录 |
+| `tools/reset-data.ps1` | 测试用清库脚本：删除 DB/WAL/SHM/JOURNAL，再调用 `--check` 初始化 |
+| `tools/reset-data.bat` | PowerShell 脚本的 Windows 批处理入口（绕过执行策略） |
 
 ---
 
