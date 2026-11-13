@@ -54,6 +54,7 @@ public:
     core::Result<domain::Record> create(const domain::Record& record) override;
     core::Status update(const domain::Record& record) override;
     core::Result<core::Money> sumByOwner(domain::UserId ownerId) override;
+    core::Result<core::Money> sumAll() override;
 
 private:
     sqlite3* database_;

@@ -3,9 +3,10 @@
 #include <string>
 
 #include "ledger/application/services.h"
+#include "ledger/infrastructure/seed.h"
+#include "ledger/infrastructure/sha256_password_hasher.h"
 #include "ledger/infrastructure/sqlite_database.h"
 #include "ledger/infrastructure/sqlite_unit_of_work.h"
-#include "ledger/infrastructure/stub_password_hasher.h"
 #include "ledger/infrastructure/system_clock.h"
 #include "ledger/presentation/console_app.h"
 #include "ledger/presentation/console_io.h"
@@ -14,19 +15,19 @@ using namespace ledger;
 
 namespace {
 
-constexpr const char* kVersion = "1.0.0-framework";
+constexpr const char* kVersion = "1.0.0";
 
 void printHelp(presentation::ConsoleIO& io) {
-    io.writeLine("多人共享记账系统 v2（框架阶段）");
+    io.writeLine("多人共享记账系统 v2（控制台版）");
     io.writeLine("");
     io.writeLine("用法：ledger_v2 [选项]");
     io.writeLine("  --db <路径>        SQLite 文件，默认 data/ledger-v2.db");
     io.writeLine("  --encoding <模式>  auto / utf8 / gbk，默认 auto");
-    io.writeLine("  --check            只做数据库和框架自检");
+    io.writeLine("  --check            数据库、schema 和默认账户自检");
     io.writeLine("  --version          显示版本");
     io.writeLine("  --help             显示帮助");
     io.writeLine("");
-    io.writeLine("说明：当前版本只提供框架，业务用例返回 NotImplemented。");
+    io.writeLine("默认账户：boss/Boss@123、finance/Finance@123、alice/Alice@123、bob/Bob@123");
 }
 
 presentation::StdConsoleIO::Encoding parseEncoding(const std::string& value,
@@ -116,18 +117,26 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    auto factory = std::make_shared<infrastructure::SqliteUnitOfWorkFactory>(
+        database.value());
+    infrastructure::Sha256PasswordHasher passwordHasher;
+    infrastructure::SystemClock clock;
+
+    auto seeded = infrastructure::seedDefaults(*factory, passwordHasher, clock);
+    if (!seeded) {
+        io.writeLine("[错误] " + seeded.error().message);
+        return 1;
+    }
+
     if (checkOnly) {
-        io.writeLine("框架自检通过。");
+        io.writeLine("自检通过。");
         io.writeLine(std::string("版本：") + kVersion);
         io.writeLine("数据库：" + databasePath);
         io.writeLine("SQLite schema：已初始化");
+        io.writeLine("默认账户：" + std::string("boss / Boss@123、finance / Finance@123、alice / Alice@123、bob / Bob@123"));
         return 0;
     }
 
-    auto factory = std::make_shared<infrastructure::SqliteUnitOfWorkFactory>(
-        database.value());
-    infrastructure::StubPasswordHasher passwordHasher;
-    infrastructure::SystemClock clock;
     application::ApplicationServices services(*factory, passwordHasher, clock);
 
     presentation::ConsoleApp app(io, services, kVersion, databasePath, true);

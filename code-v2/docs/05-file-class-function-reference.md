@@ -1,19 +1,18 @@
 # 05 · 文件 / 类 / 函数行为说明
 
-> 本文件按文件逐个说明“它做什么、类做什么、函数做什么、当前是已实现还是占位”。
-> 当前只有 core、domain、SQLite 建表/事务、控制台编码和框架测试是实现的；应用服务和 Repository 是骨架。
+> 本文件按文件说明“它做什么、类做什么、函数做什么、当前状态”。
+> `code-v2` 已达到可运行状态：业务服务、SQLite Repository、密码散列、种子数据、三角色控制台菜单均已实现；尚未做 GUI。
 
 ## 1. 总表
 
-| 目录 | 职责 | 当前状态 |
+| 部分 | 职责 | 状态 |
 |---|---|---|
-| include/ledger/core | 错误、Result、金额、时间 | 已实现 |
-| include/ledger/domain | 枚举、实体、过滤条件、状态机、权限、校验 | 已实现 |
-| include/ledger/application | 端口、DTO、服务接口 | 接口完成，业务占位 |
-| include/ledger/infrastructure | SQLite、时钟、密码散列 | 连接/建表/事务实现，Repository 占位 |
-| include/ledger/presentation | 控制台 IO、框架外壳 | 已实现 |
-| src | 对应实现 | 见下 |
-| tests | 框架测试 | 已实现 |
+| core | Result/Error/Money/Timestamp | 完成 |
+| domain | 枚举、实体、过滤条件、状态机、权限、校验 | 完成 |
+| application | 端口、DTO、业务服务 | 完成 |
+| infrastructure | SQLite、密码、时钟、种子 | 完成 |
+| presentation | 控制台 IO、登录/三角色菜单 | 完成 |
+| tests | 框架 + 集成测试 | 完成 |
 
 ---
 
@@ -21,74 +20,46 @@
 
 ### 2.1 `include/ledger/core/error.h`
 
-**文件职责**：定义跨层错误分类和错误对象。
-
-| 名称 | 类型 | 行为 |
-|---|---|---|
-| `ErrorCode` | enum | 错误分类：Validation、Authentication、PermissionDenied、NotFound、Conflict、DuplicateRequest、NotImplemented、Database、Internal |
-| `Error` | struct | 保存 `code`、`message`、`field` |
-| `Error::make` | 静态函数 | 构造 Error，移动 message/field |
-| `errorCodeName` | 函数 | 把 ErrorCode 转成稳定的英文名，用于日志/调试 |
+| 名称 | 行为 |
+|---|---|
+| `ErrorCode` | 错误分类：Validation/Authentication/PermissionDenied/NotFound/Conflict/DuplicateRequest/NotImplemented/Database/Internal |
+| `Error::make` | 构造错误对象 |
+| `errorCodeName` | ErrorCode 转稳定英文名 |
 
 ### 2.2 `include/ledger/core/result.h`
 
-**文件职责**：用 `Result<T>` 表达可预期失败，替代“抛异常/返回空指针/返回错误字符串”的混用。
-
-| 名称 | 类型 | 行为 |
-|---|---|---|
-| `Unit` | struct | 无返回值成功的占位类型 |
-| `Result<T>` | 模板类 | 内部 `std::variant<T, Error>` |
-| `Result::success` | 静态函数 | 构造成功结果，移动 T |
-| `Result::failure` | 静态函数 | 构造失败结果，移动 Error |
-| `hasValue` | 函数 | 是否成功 |
-| `operator bool` | 函数 | 同 hasValue，便于 `if (result)` |
-| `value()` | 函数（两个重载） | 返回 T；在失败上调用抛 `std::logic_error` |
-| `error()` | 函数 | 返回 Error；在成功上调用抛 `std::logic_error` |
-| `Status` | 类型别名 | `Result<Unit>` |
-| `ok()` | 函数 | 返回成功的 Status |
-| `fail<T>` | 函数模板 | 用 code/message/field 构造失败 Result<T> |
-| `fail` | 函数 | 构造失败 Status |
-
-设计约束：
-
-- 业务失败必须返回 Result，不抛业务异常；
-- `value()`/`error()` 的错误使用是程序 bug，不是业务分支；
-- `Result<T>` 的拷贝/移动由 `std::variant` 自动生成；T 为 move-only 时 Result 也可移动。
+| 名称 | 行为 |
+|---|---|
+| `Unit` | 无返回值成功占位 |
+| `Result<T>::success/failure` | 构造成功/失败 |
+| `hasValue/operator bool` | 是否成功 |
+| `value()` | 返回 T；失败时抛 `std::logic_error` |
+| `error()` | 返回 Error；成功时抛 `std::logic_error` |
+| `Status` | `Result<Unit>` |
+| `ok()` | 成功 Status |
+| `fail<T>()/fail()` | 构造失败结果 |
 
 ### 2.3 `include/ledger/core/money.h`
 
-**文件职责**：以整数分表示金额，避免浮点误差。
-
-| 名称 | 类型 | 行为 |
-|---|---|---|
-| `Money` | 类 | 内部 `long long cents_`，默认 0 |
-| `Money::fromCents` | 静态函数 | 直接用分构造 |
-| `Money::parse` | 静态函数 | 解析字符串为分；支持负号、逗号、`¥`、`￥`、`元`；拒绝空、非数字、超过两位小数、超出范围 |
-| `cents` | 函数 | 返回分 |
-| `isZero` / `isNegative` / `isPositive` | 函数 | 判断金额 |
-| `format` | 函数 | 格式化为带千分位的两位小数 |
-| `operator+` / `operator-` | 函数 | 金额加减 |
-| `operator-`（一元） | 函数 | 取反 |
-| 比较运算符 | 函数 | 按分值比较 |
-| `Money(long long)` | 私有构造 | 只允许 fromCents/内部使用 |
-
-当前状态：已实现，框架测试覆盖解析、格式化、非法小数。
+| 名称 | 行为 |
+|---|---|
+| `Money::parse` | 解析金额字符串，支持负号、逗号、`¥/￥/元`；拒绝超过两位小数、非法字符、越界 |
+| `Money::fromCents` | 用分构造 |
+| `cents/isZero/isNegative/isPositive` | 金额查询 |
+| `format` | 千分位两位小数 |
+| `+/-/一元 -` | 金额运算 |
+| 比较运算符 | 按分比较 |
 
 ### 2.4 `include/ledger/core/timestamp.h`
 
-**文件职责**：统一秒级时间字符串和查询时间范围。
-
-| 名称 | 类型 | 行为 |
-|---|---|---|
-| `Timestamp` | 类 | 内部 `"YYYY-MM-DD HH:MM:SS"` |
-| `Timestamp::parse` | 静态函数 | 解析日期/日期时间；用 `mktime` 校验真实日历时间；拒绝非法日期 |
-| `Timestamp::fromNow` | 静态函数 | 取本地当前时间到秒 |
-| `toString` / `empty` | 函数 | 读取内部字符串 / 判断空 |
-| `operator==` / `!=` / `<` / `<=` | 函数 | 字符串比较（ISO 格式可直接比较） |
-| `TimeRange` | struct | start/end 字符串 |
-| `parseTimeRange` | 函数 | 空表示不限；日期开始补 00:00:00，结束补 23:59:59；只有分钟时结束补 :59；开始晚于结束返回 Validation |
-
-当前状态：已实现，框架测试覆盖日期补全和范围补全。
+| 名称 | 行为 |
+|---|---|
+| `Timestamp::parse` | 解析日期/日期时间，校验真实日历时间 |
+| `Timestamp::fromNow` | 本地当前时间到秒 |
+| `toString/empty` | 读取/判空 |
+| 比较运算符 | ISO 字符串比较 |
+| `TimeRange` | 查询起止 |
+| `parseTimeRange` | 空表示不限；日期开始补 00:00:00，结束补 23:59:59；分钟结束补 :59；校验顺序 |
 
 ---
 
@@ -96,120 +67,73 @@
 
 ### 3.1 `include/ledger/domain/enums.h`
 
-**文件职责**：领域枚举和稳定的代码/中文转换。
-
-| 名称 | 类型 | 行为 |
-|---|---|---|
-| `Role` | enum | Employee / Boss / Finance |
-| `BudgetStatus` | enum | Pending / Approved / Rejected / Partial / Executed |
-| `ApprovalDecision` | enum | Approved / Rejected |
-| `RecordDirection` | enum | Income / Expense |
-| `Permission` | enum | 18 个权限点，见 3.5 |
-| `BudgetAction` | enum | Approve / Reject / RegisterExecution / RecalculateExecution |
-| `roleToCode` / `roleFromCode` | 函数 | Role 与数据库代码互转；未知代码回退 Employee |
-| `roleLabel` | 函数 | 中文角色名 |
-| `defaultAccountLevel` | 函数 | 员工 1、财务 2、老板 3 |
-| `isStaff` | 函数 | 是否老板或财务 |
-| `budgetStatusToCode` / `budgetStatusFromCode` / `budgetStatusLabel` | 函数 | 预算状态代码与中文 |
-| `approvalDecisionToCode` / `approvalDecisionFromCode` / `approvalDecisionLabel` | 函数 | 审批结果代码与中文 |
-| `recordDirectionToCode` / `recordDirectionFromCode` / `recordDirectionLabel` | 函数 | 收支方向 |
-| `permissionName` | 函数 | 权限点英文名，用于错误信息 |
-| `budgetActionName` | 函数 | 预算动作英文名 |
-
-当前状态：已实现。
+| 名称 | 行为 |
+|---|---|
+| `Role` | Employee/Boss/Finance |
+| `BudgetStatus` | Pending/Approved/Rejected/Partial/Executed |
+| `ApprovalDecision` | Approved/Rejected |
+| `RecordDirection` | Income/Expense |
+| `Permission` | 18 个权限点 |
+| `BudgetAction` | Approve/Reject/RegisterExecution/RecalculateExecution |
+| `roleToCode/fromCode/label/defaultAccountLevel/isStaff` | 角色转换、默认级别（员工 1/财务 2/老板 3）、是否 staff |
+| `budgetStatusToCode/fromCode/label` | 预算状态转换 |
+| `approvalDecisionToCode/fromCode/label` | 审批结果转换 |
+| `recordDirectionToCode/fromCode/label` | 收支方向转换 |
+| `permissionName/budgetActionName` | 调试名称 |
 
 ### 3.2 `include/ledger/domain/entities.h`
 
-**文件职责**：领域实体和 ID 别名。实体只保存状态，不写数据库、不写界面。
+| 名称 | 行为 |
+|---|---|
+| ID 别名 | UserId/ProjectId/RecordId/BudgetId/ApprovalId/ReportId/LogId |
+| `PasswordHash` | hash/salt |
+| `User` | 账户、角色、级别、状态、创建时间 |
+| `UserCredential` | User + PasswordHash |
+| `Project` | 编号、名称、级别、状态 |
+| `Record` | 归属、类别、有符号金额、时间、说明、可选预算 |
+| `Budget` | 申请人、项目、额度、已执行、状态、时间 |
+| `Approval` | 审批人、结果、理由、时间 |
+| `AnomalyReport` | 报告人、关联记录、描述 |
+| `OperationLog` | 操作者、动作、对象、结果、前后 JSON |
 
-| 名称 | 类型 | 字段/行为 |
-|---|---|---|
-| `UserId` / `ProjectId` / `RecordId` / `BudgetId` / `ApprovalId` / `ReportId` / `LogId` | 类型别名 | 均为 `long long` |
-| `PasswordHash` | struct | `hash`、`salt` |
-| `User` | struct | id、username、fullName、role、accountLevel、active、createdAt |
-| `UserCredential` | struct | User + PasswordHash，只给认证仓储使用 |
-| `Project` | struct | id、code、name、level、active、createdAt |
-| `Record` | struct | id、ownerId、category、amount、occurredAt、description、可选 budgetId、createdAt、updatedAt |
-| `Budget` | struct | id、applicantId、projectId、amount、executed、purpose、status、submittedAt、createdAt、updatedAt |
-| `Approval` | struct | id、budgetId、approverId、decision、reason、decidedAt |
-| `AnomalyReport` | struct | id、reporterId、recordIds、description、createdAt |
-| `OperationLog` | struct | id、可选 actorId、actorName、actorRole、action、objectType、objectId、result、detail、beforeJson、afterJson、createdAt |
-
-当前状态：结构体已定义；不包含业务方法，业务规则在状态机/服务中。
+实体只保存状态，不包含 SQL/UI。
 
 ### 3.3 `include/ledger/domain/filters.h`
 
-**文件职责**：查询条件对象，避免服务方法参数爆炸。
-
 | 名称 | 字段 |
 |---|---|
-| `RecordFilter` | start/end、employeeId、category、direction、minAmount/maxAmount、budgetStatus、projectId、limit |
-| `BudgetFilter` | status、applicantId、projectId、start/end、minAmount/maxAmount、limit |
-| `LogFilter` | actorId、action、objectType、result、start/end、limit |
-
-金额范围用 `std::optional<Money>`；方向用 `std::optional<RecordDirection>`。
+| `RecordFilter` | 时间、员工、类别、方向、金额、预算状态、项目、limit |
+| `BudgetFilter` | 状态、申请人、项目、时间、金额、limit |
+| `LogFilter` | 操作者、动作、对象、结果、时间、limit |
 
 ### 3.4 `include/ledger/domain/budget_state_machine.h`
 
-**文件职责**：预算状态的唯一转换入口。
-
 | 名称 | 行为 |
 |---|---|
-| `approve(current)` | 仅 Pending -> Approved；否则 Conflict |
-| `reject(current)` | 仅 Pending -> Rejected；否则 Conflict |
-| `fromExecution(budget)` | 仅 Approved/Partial/Executed 可推导；E=0 -> Approved；0<E<A -> Partial；E>=A -> Executed |
-| `isReviewFinal(status)` | 非 Pending 即已审批 |
-
-当前状态：已实现，框架测试覆盖批准、重复批准、执行额三种情况。
+| `approve` | 仅 Pending -> Approved；否则 Conflict |
+| `reject` | 仅 Pending -> Rejected；否则 Conflict |
+| `fromExecution` | Approved/Partial/Executed 可按累计额推导：0 -> Approved，0<E<A -> Partial，E>=A -> Executed |
+| `isReviewFinal` | 非 Pending |
 
 ### 3.5 `include/ledger/domain/authorization.h`
 
-**文件职责**：权限矩阵唯一实现。
-
 | 名称 | 行为 |
 |---|---|
-| `allows(actor, permission, ownerId)` | 按角色和 ownerId 判断；停用账户一律 false |
-| `require(actor, permission, ownerId)` | allows 为真返回 ok；否则 PermissionDenied + permissionName |
+| `allows` | 按角色和 ownerId 判断权限；停用账户一律 false |
+| `require` | allows 为真返回 ok，否则 PermissionDenied + permissionName |
 
-权限矩阵：
-
-| 权限 | 员工 | 老板 | 财务 |
-|---|---|---|---|
-| ViewOwnRecords | 是（owner 必须本人） | 否 | 否 |
-| ViewAllRecords | 否 | 是 | 是 |
-| CreateRecord | 是 | 否 | 否 |
-| UpdateOwnRecord | 是（owner 必须本人） | 否 | 否 |
-| SubmitBudget | 是 | 否 | 否 |
-| ViewOwnBudgets | 是 | 否 | 否 |
-| ViewAllBudgets | 否 | 是 | 是 |
-| ReviewBudget | 否 | 是 | 否 |
-| ViewOwnLogs | 是 | 是 | 是 |
-| ViewAllLogs | 否 | 是 | 是 |
-| ManageAccounts | 否 | 是 | 否 |
-| ManageProjects | 否 | 是 | 否 |
-| CreateAnomalyReport | 否 | 否 | 是 |
-| ViewOwnAnomalyReports | 否 | 否 | 是 |
-| ViewAllAnomalyReports | 否 | 是 | 否 |
-| ViewOwnStats | 是 | 否 | 否 |
-| ViewAllStats | 否 | 是 | 是 |
-| ViewCompanyBalance | 否 | 是 | 是 |
-
-当前状态：已实现，框架测试覆盖员工本人/他人、老板审批、财务不能审批、员工不能看全部。
+权限矩阵：员工本人记录/预算/统计/日志；老板全部 + 审批 + 账户/项目 + 异常报告；财务全部查看 + 异常报告 + 公司余额，不能审批/改记录/管账户。
 
 ### 3.6 `include/ledger/domain/validation.h`
 
-**文件职责**：领域输入格式校验，返回规范化值或 Validation 错误。
-
 | 名称 | 行为 |
 |---|---|
-| `normalizeUsername` | 去空白；字母开头，3–32 位字母数字下划线 |
-| `validatePassword` | 6–128 字符；返回原密码 |
-| `normalizeProjectCode` | 去空白、转大写；2–20 位字母数字下划线短横线 |
-| `normalizeText` | 去空白；required 时非空；最大长度 |
-| `normalizeCategory` | 调用 normalizeText，字段“收支类别”，最长 30 |
+| `normalizeUsername` | 字母开头，3–32 位字母数字下划线 |
+| `validatePassword` | 6–128 字符 |
+| `normalizeProjectCode` | 2–20 位，大写 |
+| `normalizeText` | 去空白、必填、最大长度 |
+| `normalizeCategory` | 支出类别，最长 30 |
 | `validateAccountLevel` | 1–3 |
-
-当前状态：已实现。
 
 ---
 
@@ -217,151 +141,126 @@
 
 ### 4.1 `include/ledger/application/ports.h`
 
-**文件职责**：应用层依赖的抽象接口。这里没有 SQL、没有控制台。
-
 #### Repository
 
-| 类 | 方法 | 行为 |
-|---|---|---|
-| `UserRepository` | `findCredentialByUsername` | 按用户名查用户+密码散列 |
-| | `findById` | 按 ID 查用户 |
-| | `list` | 全部用户 |
-| | `create` | 创建用户，返回带 ID 的 User |
-| | `update` | 更新姓名/角色/级别/状态 |
-| | `updatePassword` | 更新密码散列和盐 |
-| `ProjectRepository` | `findById` / `list` / `create` / `update` | 项目查询、创建、修改 |
-| `RecordRepository` | `findById` / `list` / `create` / `update` / `sumByOwner` | 收支记录与员工余额 |
-| `BudgetRepository` | `findById` / `list` / `create` / `update` / `sumExecuted` | 预算与已执行额 |
-| `ApprovalRepository` | `findByBudgetId` / `create` | 一预算一审批 |
-| `ReportRepository` | `findById` / `list` / `create` / `existsDuplicate` | 异常报告 |
-| `LogRepository` | `append` / `list` / `distinctActions` | 日志只追加 |
-
-所有方法返回 `Result<T>` 或 `Status`，不返回裸指针/错误字符串。
-
-#### UnitOfWork
-
-| 方法 | 行为 |
+| 类/方法 | 行为 |
 |---|---|
-| `begin` | 开启事务 |
-| `commit` | 提交 |
-| `rollback` | 回滚 |
-| `users/projects/records/budgets/approvals/reports/logs` | 当前事务内的仓储访问器 |
-
-`UnitOfWorkFactory::create` 返回 `Result<std::unique_ptr<UnitOfWork>>`。
-
-#### 基础设施端口
-
-| 类 | 方法 | 行为 |
-|---|---|---|
-| `PasswordHasher` | `hash` / `verify` | 密码散列与校验 |
-| `Clock` | `now` | 当前时间 |
-
-当前状态：接口完成；SQLite 实现是占位。
+| `UserRepository::findCredentialByUsername` | 按用户名查凭证 |
+| `findById/list` | 查账户 |
+| `create` | 创建账户（带密码散列） |
+| `update` | 更新姓名/角色/级别/状态 |
+| `updatePassword` | 更新密码散列 |
+| `ProjectRepository::findById/list/create/update` | 项目 |
+| `RecordRepository::findById/list/create/update` | 收支 |
+| `RecordRepository::sumByOwner` | 员工余额 |
+| `RecordRepository::sumAll` | 公司余额 |
+| `BudgetRepository::findById/list/create/update` | 预算 |
+| `BudgetRepository::sumExecuted` | 关联负数支出累计 |
+| `ApprovalRepository::findByBudgetId/create` | 一预算一审批 |
+| `ReportRepository::findById/list/create/existsDuplicate` | 异常报告 |
+| `LogRepository::append/list/distinctActions` | 日志只追加 |
+| `UnitOfWork::begin/commit/rollback` | 事务 |
+| `UnitOfWork` 的 7 个仓储访问器 | 当前事务仓储 |
+| `UnitOfWorkFactory::create` | 创建 UoW |
+| `PasswordHasher::hash/verify` | 密码散列 |
+| `Clock::now` | 当前时间 |
 
 ### 4.2 `include/ledger/application/dto.h`
 
-**文件职责**：应用层输入/输出对象，隔离领域实体和界面。
-
 | 名称 | 用途 |
 |---|---|
-| `LoginRequest` / `LoginResult` | 登录输入/输出 |
-| `RegisterUserRequest` | 用户名、密码、权限 |
-| `CreateUserRequest` / `UpdateUserRequest` | 老板创建/修改账户 |
-| `CreateProjectRequest` / `UpdateProjectRequest` | 项目创建/修改 |
-| `CreateRecordRequest` / `UpdateRecordRequest` | 收支输入 |
-| `RecordSummary` | Record + 员工名/项目名/预算状态 |
-| `SubmitBudgetRequest` / `ReviewBudgetRequest` | 预算提交/审批 |
-| `BudgetSummary` | Budget + 申请人/项目/审批人名 |
-| `CreateReportRequest` / `ReportSummary` | 异常报告 |
-| `StatsRequest` / `StatsRow` / `StatsSummary` | 统计 |
-| `domain::RecordFilter` / `BudgetFilter` / `LogFilter` | 查询条件直接复用领域过滤对象 |
-
-金额/时间输入在 DTO 中使用字符串，由服务层用 `Money::parse` / `Timestamp::parse` 解析；已解析的领域对象在 Summary 中返回。
+| `LoginRequest/LoginResult` | 登录 |
+| `RegisterUserRequest` | 用户名/密码/权限 |
+| `CreateUserRequest/UpdateUserRequest` | 老板账户管理 |
+| `CreateProjectRequest/UpdateProjectRequest` | 项目 |
+| `CreateRecordRequest/UpdateRecordRequest` | 收支输入 |
+| `RecordSummary` | Record + owner/project/budgetStatus |
+| `SubmitBudgetRequest/ReviewBudgetRequest` | 预算 |
+| `BudgetSummary` | Budget + applicant/project/levels/approver |
+| `CreateReportRequest/ReportSummary` | 异常报告 |
+| `StatsRequest/StatsRow/StatsSummary` | 统计 |
 
 ### 4.3 `include/ledger/application/services.h`
-
-**文件职责**：应用服务接口和组合根。当前方法存在，但业务返回 `NotImplemented`。
 
 #### AuditService
 
 | 方法 | 行为 |
 |---|---|
-| 构造函数 | 保存 Clock |
-| `record(UnitOfWork&, actor, action, objectType, objectId, result, detail, beforeJson, afterJson, actorName, actorRole)` | 构造 OperationLog 并调用 `uow.logs().append`；必须与业务同事务 |
-
-当前状态：实现，但日志仓储是占位，所以实际返回 NotImplemented。
+| 构造 | 保存 Clock |
+| `record(UnitOfWork&, ...)` | 构造 OperationLog，调用 `uow.logs().append`；日志与业务同事务 |
 
 #### AuthService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `login` | 查凭证、校验密码、写登录日志、返回 User | NotImplemented |
-| `registerUser` | 校验用户名/密码/权限、唯一性、创建账户、写日志 | NotImplemented |
-| `logout` | 开事务、写登出日志、提交 | 骨架（日志仓储占位） |
+| 方法 | 行为 |
+|---|---|
+| `login` | 查凭证、校验 active/密码、写成功/失败日志、返回 User |
+| `registerUser` | 校验用户名/密码、查重、生成盐和散列、创建、写日志 |
+| `logout` | 事务内写登出日志 |
 
 #### AdminService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `listUsers` | 老板查询全部账户 | NotImplemented |
-| `createUser` | 老板创建账户；角色/级别；事务+日志 | NotImplemented |
-| `updateUser` | 老板修改姓名/角色/级别/状态/密码 | NotImplemented |
-| `listProjects` | 查询项目，可含停用 | NotImplemented |
-| `createProject` | 老板创建项目，编号唯一，级别 1–3 | NotImplemented |
-| `updateProject` | 老板修改项目名称/级别 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `listUsers` | 老板查全部账户，写日志 |
+| `listEmployees` | 老板/财务查员工列表 |
+| `createUser` | 老板创建账户；查重、散列、日志 |
+| `updateUser` | 老板修改姓名/角色/级别/状态/密码；禁止自降级/自停用；写前后快照 |
+| `listProjects` | 查项目；停用项目仅 staff |
+| `createProject` | 项目编号唯一、级别 1–3、日志 |
+| `updateProject` | 修改名称/级别、日志 |
 
 #### BudgetExecutionService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `recalculate(uow, budgetId)` | 汇总关联负数支出，调用状态机，更新预算 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `recalculate` | 汇总关联负数支出，设置 executed，调用状态机，更新预算 |
 
 #### RecordService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `createRecord` | 员工新增本人记录；校验金额/时间/预算关联；写日志；重算预算 | NotImplemented |
-| `updateRecord` | 员工修改本人记录；保存前后快照；重算预算 | NotImplemented |
-| `queryRecords` | 按过滤条件查询；员工强制本人 | NotImplemented |
-| `employeeBalance` | 员工余额 = 记录金额代数和 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `createRecord` | 员工新增；校验类别/金额/时间/说明；预算关联校验；写记录、重算预算、日志 |
+| `updateRecord` | 员工改本人记录；保存前后快照；重算旧/新预算；日志 |
+| `queryRecords` | 员工强制本人；老板/财务可筛选；时间范围规范化；日志 |
+| `employeeBalance` | 员工本人或 staff 查余额；日志 |
 
 #### BudgetService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `submitBudget` | 员工提交预算，状态 Pending | NotImplemented |
-| `reviewBudget` | 老板批准/拒绝；拒绝理由必填；写审批+日志 | NotImplemented |
-| `queryBudgets` | 按权限和条件查询预算 | NotImplemented |
-| `pendingPriority` | 待审批按优先级排序 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `submitBudget` | 员工提交，金额 >0，项目有效，状态 Pending；日志 |
+| `reviewBudget` | 老板审批；拒绝理由必填；状态机；审批记录；日志 |
+| `queryBudgets` | 员工本人、staff 全部；多条件；日志 |
+| `pendingPriority` | 老板待审批按分数、账户级别、项目级别、提交时间、ID 排序；日志 |
 
 #### ReportService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `createReport` | 财务提交异常报告；关联记录；查重 | NotImplemented |
-| `queryReports` | 老板全部、财务本人 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `createReport` | 财务提交；关联记录必须存在；记录 ID 去重排序；重复检查；日志 |
+| `queryReports` | 老板全部、财务本人；员工拒绝 |
 
 #### AnalyticsService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `stats` | 按员工/项目/类别统计收入/支出/净额 | NotImplemented |
-| `companyBalance` | 全部员工余额之和 | NotImplemented |
-| `employeeBalance` | 指定员工余额 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `stats` | 员工本人、staff 全部；按员工/项目/类别聚合并统计收入/支出/净额；日志 |
+| `companyBalance` | 使用 `sumAll` 计算公司余额；日志 |
+| `employeeBalance` | 指定员工余额；权限检查；日志 |
 
 #### LogService
 
-| 方法 | 预期行为 | 当前 |
-|---|---|---|
-| `queryLogs` | 员工本人、老板/财务全部；多条件过滤 | NotImplemented |
-| `listActions` | 返回日志中出现过的操作名 | NotImplemented |
+| 方法 | 行为 |
+|---|---|
+| `queryLogs` | 员工强制本人、staff 全部；时间/动作/结果过滤；日志 |
+| `listActions` | staff 查询操作类型；日志 |
 
 #### ApplicationServices
 
 | 方法 | 行为 |
 |---|---|
-| 构造函数 | 构造 AuditService、BudgetExecutionService、各业务服务并注入依赖 |
-| `auth/admin/records/budgets/reports/analytics/logs` | 返回对应服务引用 |
+| 构造 | 按依赖顺序构造 AuditService、BudgetExecutionService、各业务服务 |
+| `auth/admin/records/budgets/reports/analytics/logs` | 返回服务引用 |
 
 ---
 
@@ -369,47 +268,47 @@
 
 ### 5.1 `include/ledger/infrastructure/sqlite_database.h`
 
-| 名称 | 行为 | 状态 |
-|---|---|---|
-| `SqliteDatabase::open(path)` | 创建父目录、打开 SQLite、启用外键、初始化 schema；返回 shared_ptr | 已实现 |
-| 析构 | 关闭连接 | 已实现 |
-| 拷贝 | 禁用 | 已实现 |
-| `raw()` | 返回 sqlite3* | 已实现 |
-| `execute(sql)` | sqlite3_exec；失败返回 Database 错误 | 已实现 |
-| `lastInsertId()` | 最近插入 ID | 已实现 |
-| 私有构造 | 接管 sqlite3* | 已实现 |
-| `initializeSchema()` | 执行内置 schema | 已实现 |
+| 名称 | 行为 |
+|---|---|
+| `SqliteDatabase::open` | UTF-8 路径、创建父目录、打开 SQLite、启用外键、初始化 schema |
+| 析构 | 关闭连接 |
+| `raw` | sqlite3* |
+| `execute` | sqlite3_exec，失败返回 Database 错误 |
+| `lastInsertId` | 最近插入 ID |
+| `initializeSchema` | 执行内置 schema |
 
 ### 5.2 `include/ledger/infrastructure/sqlite_unit_of_work.h`
 
-| 类 | 方法 | 当前行为 |
-|---|---|---|
-| `SqliteUserRepository` | 构造 + 6 个 UserRepository 方法 | 全部返回 NotImplemented |
-| `SqliteProjectRepository` | 构造 + 4 个方法 | 全部返回 NotImplemented |
-| `SqliteRecordRepository` | 构造 + 5 个方法 | 全部返回 NotImplemented |
-| `SqliteBudgetRepository` | 构造 + 5 个方法 | 全部返回 NotImplemented |
-| `SqliteApprovalRepository` | 构造 + 2 个方法 | 全部返回 NotImplemented |
-| `SqliteReportRepository` | 构造 + 4 个方法 | 全部返回 NotImplemented |
-| `SqliteLogRepository` | 构造 + 3 个方法 | 全部返回 NotImplemented |
-| `SqliteUnitOfWork` | 构造/析构 | 析构时若 active 自动 rollback |
-| | `begin/commit/rollback` | 用 `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` 实现 |
-| | 7 个仓储访问器 | 返回成员仓储 |
-| `SqliteUnitOfWorkFactory` | 构造 + `create` | 返回新的 SqliteUnitOfWork；不自动 begin |
+| 类 | 实现 |
+|---|---|
+| `SqliteUserRepository` | find credential/by id/list/create/update/updatePassword；SQL 参数绑定；UNIQUE -> Conflict |
+| `SqliteProjectRepository` | find/by list/create/update |
+| `SqliteRecordRepository` | find/list 动态过滤/create/update/sumByOwner/sumAll |
+| `SqliteBudgetRepository` | find/list 动态过滤/create/update/sumExecuted |
+| `SqliteApprovalRepository` | findByBudgetId/create；UNIQUE -> Conflict |
+| `SqliteReportRepository` | find/list/create/existsDuplicate |
+| `SqliteLogRepository` | append/list 动态过滤/distinctActions |
+| `SqliteUnitOfWork` | 7 个仓储成员；BEGIN IMMEDIATE/COMMIT/ROLLBACK；析构回滚 |
+| `SqliteUnitOfWorkFactory` | create 新 UoW |
 
-### 5.3 `include/ledger/infrastructure/system_clock.h`
+### 5.3 `include/ledger/infrastructure/sha256_password_hasher.h`
 
-| 方法 | 行为 | 状态 |
-|---|---|---|
-| `SystemClock::now` | 调用 `Timestamp::fromNow()` | 已实现 |
+| 方法 | 行为 |
+|---|---|
+| `hash` | 16 字节随机盐 + 迭代 SHA-256（12000 次） |
+| `verify` | 重新计算并常量时间比较 |
 
-### 5.4 `include/ledger/infrastructure/stub_password_hasher.h`
+### 5.4 `include/ledger/infrastructure/seed.h`
 
-| 方法 | 行为 | 状态 |
-|---|---|---|
-| `StubPasswordHasher::hash` | 返回 NotImplemented | 占位 |
-| `StubPasswordHasher::verify` | 永远 false | 占位 |
+| 方法 | 行为 |
+|---|---|
+| `seedDefaults` | 用户表为空时创建 4 个默认账户和 3 个项目；已有用户直接提交返回 |
 
-后续替换为加盐迭代散列；接口不变。
+### 5.5 `include/ledger/infrastructure/system_clock.h`
+
+| 方法 | 行为 |
+|---|---|
+| `now` | `Timestamp::fromNow()` |
 
 ---
 
@@ -417,176 +316,154 @@
 
 ### 6.1 `include/ledger/presentation/console_io.h`
 
-| 名称 | 行为 | 状态 |
-|---|---|---|
-| `ConsoleIO` | 接口：write/writeLine/readLine/readPassword | 接口 |
-| `StdConsoleIO::Encoding` | Auto/Utf8/Gbk | 已实现 |
-| 构造函数 | 根据模式设置控制台代码页；Auto 检测 stdout/stdin 是否控制台 | 已实现 |
-| `write` | 内部 UTF-8 转控制台代码页后写 stdout | 已实现 |
-| `writeLine` | write + 换行 | 已实现 |
-| `readLine` | 提示、读取、控制台编码转 UTF-8 | 已实现 |
-| `readPassword` | 控制台隐藏输入；非控制台退化为 readLine | 已实现 |
-| `toConsole` / `fromConsole` | Windows 代码页转换；非 Windows 原样 | 已实现 |
+| 名称 | 行为 |
+|---|---|
+| `ConsoleIO` | write/writeLine/readLine/readPassword/eof |
+| `StdConsoleIO::Encoding` | Auto/Utf8/Gbk |
+| 构造 | 设置控制台代码页；Auto 检测 stdin/stdout 是否控制台 |
+| `write/writeLine` | UTF-8 -> 控制台代码页 |
+| `readLine` | 控制台编码 -> UTF-8；EOF 标记 |
+| `readPassword` | Windows 控制台隐藏输入；非控制台退化为 readLine |
+| `eof` | 是否输入结束 |
 
 ### 6.2 `include/ledger/presentation/console_app.h`
 
-| 名称 | 行为 | 状态 |
-|---|---|---|
-| 构造函数 | 保存 ConsoleIO、ApplicationServices、版本、数据库路径、就绪标志 | 已实现 |
-| `run` | 打印框架状态，返回 0；不执行真实业务 | 已实现 |
-| `printBanner` | 标题 | 已实现 |
-| `printStatus` | 版本、数据库、框架阶段说明 | 已实现 |
-| `printModules` | 已装配的 7 个服务 | 已实现 |
-| `printNextSteps` | 后续切片提示 | 已实现 |
+| 方法 | 行为 |
+|---|---|
+| 构造 | 保存 IO、ApplicationServices、版本、数据库路径 |
+| `run` | 登录/角色菜单循环；捕获 InputClosed 退出 |
+| `loginScreen` | 0 退出、1 注册、用户名/密码登录 |
+| `registerScreen` | 用户名/密码/权限；失败可重试 |
+| `employeeMenu` | 账本/新增/修改/预算/统计/日志 |
+| `bossMenu` | 全部账本/待审批/审批/账户/项目/统计/报告/日志/余额 |
+| `financeMenu` | 全部账本/预算/统计/报告/日志/余额 |
+| `queryRecords` | 多条件查询；员工本人、staff 全公司 |
+| `addRecord/editRecord` | 新增/修改本人记录；预算关联 |
+| `budgetsMenu/queryBudgets/submitBudget/reviewBudget` | 预算查看/提交/审批 |
+| `accountsMenu/editAccount` | 账户查看/创建/修改 |
+| `projectsMenu` | 项目查看/创建/修改 |
+| `statsMenu` | 统计维度/过滤/展示 |
+| `reportsMenu/createReport` | 异常报告查看/提交 |
+| `logsMenu` | 日志过滤/展示 |
+| `balanceOverview` | 员工余额 + 公司余额 |
+| `prompt/promptOptional` | 读一行并去掉首尾空白；EOF 抛 InputClosed |
+| `promptInt` | 循环读取整数 |
+| `promptOptionalId` | 空/0 -> nullopt；非法格式提示 |
+| `promptRole` | 1/2/3 -> 员工/老板/财务 |
+| `promptBudgetStatus` | 0 全部或 1–5 |
+| `promptDirection` | 0 全部/1 收入/2 支出 |
+| `chooseEmployee` | 列出员工，选择 ID 或 0 全部 |
+| `chooseProject` | 列出项目，选择 ID 或 0 全部 |
+| `promptDateTime` | 默认当前时间；校验后返回秒级时间 |
+| `printBanner` | 登录标题 |
+| `printTable` | 简单管道分隔表格；空表显示“无记录” |
+| `printRecords` | ID/时间/员工/类别/金额/说明/预算 |
+| `printBudgets` | ID/申请人/项目/额度/已执行/状态/提交/审批人 |
+| `printUsers` | ID/用户名/姓名/角色/级别/状态 |
+| `printProjects` | ID/编号/名称/级别/状态 |
+| `printReports` | ID/报告人/关联记录/描述/时间 |
+| `printLogs` | ID/时间/操作者/角色/操作/对象/结果/详情 |
+| `printStats` | 汇总 + 分组表 |
+| `printError/printStatus` | 显示 Error/Status |
+| `pause` | 回车继续；EOF 抛 InputClosed |
 
 ---
 
 ## 7. 实现文件
 
-### 7.1 `src/core/error.cpp`
-
-- 实现 `Error::make`：赋值 code/message/field，移动字符串。
-- 实现 `errorCodeName`：ErrorCode -> 稳定英文名。
-
-### 7.2 `src/core/money.cpp`
-
-- 私有 `trim`：去首尾空白。
-- `Money::fromCents`：构造。
-- `Money::parse`：清理逗号/货币符号/元；处理正负号、小数点、两位小数、13 位整数上限；返回分。
-- `Money::format`：分转千分位字符串，处理负数。
-- 运算符：加减、取反。
-
-### 7.3 `src/core/timestamp.cpp`
-
-- 私有 `trim`、`split`、`parsePart`：字符串/整数解析。
-- 私有 `Parts`：年月日时分秒 + dateOnly/hasSeconds。
-- 私有 `parseParts`：解析并校验真实日历时间。
-- 私有 `formatParts`：格式化为 ISO 秒级。
-- `Timestamp::parse`：调用 parseParts。
-- `Timestamp::fromNow`：本地时间。
-- `parseTimeRange`：补全开始/结束，比较顺序。
-
-### 7.4 `src/domain/enums.cpp`
-
-实现所有枚举转换/标签/权限名函数；未知代码回退默认值，保证数据库脏数据不会崩溃。
-
-### 7.5 `src/domain/budget_state_machine.cpp`
-
-实现 approve/reject/fromExecution/isReviewFinal；所有失败返回 `ErrorCode::Conflict` 或 `Validation`。
-
-### 7.6 `src/domain/authorization.cpp`
-
-实现 `allows` 的权限矩阵和 `require` 的错误包装。
-
-### 7.7 `src/domain/validation.cpp`
-
-实现用户名/密码/项目编号/文本/类别/级别校验；使用 `std::regex` 和 trim。
-
-### 7.8 `src/application/services.cpp`
-
-- 私有 `notImplemented<T>` / `notImplementedStatus`：统一返回 NotImplemented。
-- `AuditService`：构造、record（构造 OperationLog，写日志仓储）。
-- `AuthService`：构造、login/registerUser 占位、logout 事务+日志骨架。
-- `AdminService`：构造 + 6 个占位方法。
-- `BudgetExecutionService`：构造 + recalculate 占位。
-- `RecordService`：构造 + 4 个占位方法。
-- `BudgetService`：构造 + 4 个占位方法。
-- `ReportService`：构造 + 2 个占位方法。
-- `AnalyticsService`：构造 + 3 个占位方法。
-- `LogService`：构造 + 2 个占位方法。
-- `ApplicationServices`：按依赖顺序构造所有服务。
-
-### 7.9 `src/infrastructure/sqlite_database.cpp`
-
-- 私有 `kSchema`：全部建表/索引/版本 SQL。
-- 私有 `sqliteError`：取 sqlite3_errmsg。
-- `open`：建父目录、打开、启用外键、初始化 schema。
-- `execute`：sqlite3_exec。
-- `lastInsertId`：sqlite3_last_insert_rowid。
-- `initializeSchema`：执行 kSchema。
-
-### 7.10 `src/infrastructure/sqlite_unit_of_work.cpp`
-
-- 私有 `todo<T>` / `todoStatus`：统一 NotImplemented。
-- 私有 `exec`：执行 BEGIN/COMMIT/ROLLBACK，失败返回 Database 错误。
-- 7 个 Repository 的所有方法：返回 NotImplemented。
-- `SqliteUnitOfWork`：构造仓储、begin/commit/rollback、析构回滚。
-- `SqliteUnitOfWorkFactory::create`：返回新 UoW。
-
-### 7.11 `src/infrastructure/system_clock.cpp`
-
-- `SystemClock::now`：返回 `Timestamp::fromNow()`。
-
-### 7.12 `src/infrastructure/stub_password_hasher.cpp`
-
-- `hash`：返回 NotImplemented。
-- `verify`：false。
-
-### 7.13 `src/presentation/console_io.cpp`
-
-- 私有 UTF-8/宽字符/代码页转换函数。
-- `StdConsoleIO` 构造：Auto/Utf8/Gbk。
-- `toConsole` / `fromConsole`：输出/输入编码转换。
-- `write` / `writeLine`：写 stdout。
-- `readLine`：读一行并转 UTF-8。
-- `readPassword`：Windows 控制台隐藏输入，非控制台退化。
-
-### 7.14 `src/presentation/console_app.cpp`
-
-实现构造、run、printBanner/Status/Modules/NextSteps；当前只打印框架状态，不调用业务服务。
-
-### 7.15 `src/main.cpp`
-
-- 私有 `printHelp`：帮助。
-- 私有 `parseEncoding`：auto/utf8/gbk。
-- `main`：解析 `--db/--encoding/--check/--version/--help`；打开数据库；`--check` 输出自检；否则装配 SqliteUnitOfWorkFactory、StubPasswordHasher、SystemClock、ApplicationServices、ConsoleApp 并运行。
-
-### 7.16 `tests/framework_tests.cpp`
-
-- `check(bool, name)`：累计失败。
-- `employee(id)`：构造测试用户。
-- `main`：测试 Money、Timestamp、parseTimeRange、BudgetStateMachine、AuthorizationPolicy、SQLite 建表、UnitOfWork 事务。
-
-### 7.17 `Makefile`
-
-| 目标 | 行为 |
+| 文件 | 关键内容 |
 |---|---|
-| `all` | 编译 `ledger_v2.exe` |
-| `test` | 编译并运行 `ledger_v2_tests.exe` |
-| `run` | 运行 app |
-| `clean` | 删除对象和可执行文件 |
+| `src/core/error.cpp` | Error::make、errorCodeName |
+| `src/core/money.cpp` | Money 解析/格式化/运算；私有 trim |
+| `src/core/timestamp.cpp` | Timestamp 解析/now；私有 trim/split/parsePart/Parts/parseParts/formatParts；parseTimeRange |
+| `src/domain/enums.cpp` | 全部枚举转换/标签/权限名 |
+| `src/domain/budget_state_machine.cpp` | approve/reject/fromExecution/isReviewFinal |
+| `src/domain/authorization.cpp` | allows/require 权限矩阵 |
+| `src/domain/validation.cpp` | 用户名/密码/项目编号/文本/类别/级别 |
+| `src/application/services.cpp` | 私有 trim/escapeJson/auditJson/inTransaction/require/parseTimestamp/requiredUser/requiredProject/recordJson/budgetJson/enrichRecord/enrichBudget/enrichReport/validateBudgetLink；全部服务实现 |
+| `src/infrastructure/sqlite_database.cpp` | UTF-8 路径转换、schema、open/execute/lastInsertId |
+| `src/infrastructure/sqlite_unit_of_work.cpp` | 私有 Stmt 封装、映射函数、所有 Repository SQL、UoW 事务 |
+| `src/infrastructure/sha256_password_hasher.cpp` | SHA-256、盐、迭代散列 |
+| `src/infrastructure/seed.cpp` | 默认账户/项目种子 |
+| `src/infrastructure/system_clock.cpp` | 系统时钟 |
+| `src/presentation/console_io.cpp` | 编码转换、输入/输出、密码输入 |
+| `src/presentation/console_app.cpp` | 登录/注册/三角色菜单/全部 UI 操作 |
+| `src/main.cpp` | 参数解析、编码、DB、seed、服务装配 |
+| `tests/framework_tests.cpp` | 框架 + 集成测试 |
+| `Makefile` | 编译、测试、clean；`-MMD -MP` 依赖 |
 
-变量：`CXX`、`CXXFLAGS`、`SQLITE_CFLAGS`、`SQLITE_LIBS`。默认 SQLite 路径为本机 MSYS2；其他环境可覆盖。
+### 7.1 `src/main.cpp`
+
+| 函数 | 行为 |
+|---|---|
+| `printHelp` | 打印用法、编码、默认账户 |
+| `parseEncoding` | auto/utf8/gbk -> StdConsoleIO::Encoding；非法返回错误 |
+| `main` | 解析参数、初始化编码、打开 DB、seed、装配 SqliteUnitOfWorkFactory/Sha256PasswordHasher/SystemClock/ApplicationServices/ConsoleApp |
+
+### 7.2 `tests/framework_tests.cpp`
+
+| 函数 | 行为 |
+|---|---|
+| `check` | 断言并累计失败 |
+| `employee` | 构造测试员工用户 |
+| `main` | 核心/领域测试 + SQLite/服务集成测试 + 清理临时数据库 |
+
+### 7.3 `sqlite_database.cpp` 私有函数
+
+| 函数 | 行为 |
+|---|---|
+| `kSchema` | 建表/索引/版本 SQL |
+| `sqliteError` | 取 sqlite3_errmsg |
+| `utf8ToWide` | Windows UTF-8 -> 宽字符，用于路径创建 |
+| `initializeSchema` | 执行 schema |
+
+### 7.4 `sqlite_unit_of_work.cpp` 私有函数
+
+| 函数 | 行为 |
+|---|---|
+| `Stmt` | prepare/bind/step/get/finalize 的 RAII 封装 |
+| `parseTimestamp` | DB 时间字符串 -> Timestamp，失败抛异常由 Repository 捕获 |
+| `mapUser/mapProject/mapRecord/mapBudget/mapApproval/mapReport/mapLog` | SQLite 行 -> 领域对象 |
+| `parseRecordIds/joinIds` | 报告记录 ID 的存储格式 |
+| `databaseFailure/databaseStatusFailure` | 统一 Database 错误 |
+| `isUniqueViolation` | 识别 UNIQUE 冲突 |
+| `exec` | BEGIN/COMMIT/ROLLBACK |
 
 ---
 
-## 8. 文档文件
+## 8. 文档与辅助文件
 
 | 文件 | 内容 |
 |---|---|
-| `docs/00-overview.md` | 框架范围、完成度、关键设计选择 |
-| `docs/01-requirements-and-acceptance.md` | 用例矩阵、异常、验收、完成定义 |
-| `docs/02-architecture.md` | 分层、依赖、错误、事务、权限、审计、UI、编码 |
-| `docs/03-database-schema.md` | 表、列、约束、索引、关系、迁移 |
-| `docs/04-budget-state-machine.md` | 五状态、转换、执行推导、优先级 |
-| `docs/05-file-class-function-reference.md` | 本文件：逐文件/类/函数说明 |
-| `docs/06-implementation-roadmap.md` | 垂直切片、顺序、完成标准 |
+| `docs/00-overview.md` | 范围、完成度、关键设计 |
+| `docs/01-requirements-and-acceptance.md` | 用例/异常/验收 |
+| `docs/02-architecture.md` | 分层/依赖/事务/权限/审计/UI/编码 |
+| `docs/03-database-schema.md` | 表/约束/索引/关系/迁移 |
+| `docs/04-budget-state-machine.md` | 五状态/执行推导/优先级 |
+| `docs/05-file-class-function-reference.md` | 本文件 |
+| `docs/06-implementation-roadmap.md` | 完成状态/后续边界 |
+| `README.md` | 编译/运行/功能/目录 |
+| `.gitignore` | 忽略对象、可执行文件、数据库 |
+| `data/.gitkeep` | 保留数据目录 |
 
-## 9. 工程辅助文件
+---
 
-| 文件 | 行为 |
-|---|---|
-| `README.md` | 框架定位、编译/运行/测试命令、目录和阅读顺序 |
-| `.gitignore` | 忽略 `*.o`、`*.exe`、`data/*.db` 等构建/运行产物 |
-| `data/.gitkeep` | 保留空数据目录，运行时生成 SQLite 文件 |
-| `Makefile` | 编译 app、编译并运行测试、clean |
+## 9. 测试覆盖
 
-## 10. 尚未存在的文件
+`tests/framework_tests.cpp` 覆盖：
 
-以下文件属于后续切片，当前故意不创建，避免“空文件看起来像已实现”：
-
-- 具体菜单 View（登录/员工/老板/财务）；
-- SQLite 各 Repository 的 SQL 实现；
-- 密码散列实现；
-- 种子数据；
-- 端到端 UI 脚本测试。
+- Money 解析/格式化/非法小数；
+- Timestamp/查询范围；
+- Result 错误类型；
+- 预算状态机；
+- 权限矩阵；
+- SQLite schema、UoW 事务；
+- 种子数据、登录；
+- 账户创建/修改/密码；
+- 收支新增/修改/余额；
+- 预算提交/审批/重复审批/执行额重算；
+- 统计/公司余额；
+- 异常报告/重复报告；
+- 日志范围；
+- 优先级排序；
+- 财务/员工越权拒绝。

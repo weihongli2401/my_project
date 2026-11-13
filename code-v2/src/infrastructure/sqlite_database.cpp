@@ -3,6 +3,10 @@
 #include <filesystem>
 #include <string>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace ledger::infrastructure {
 
 namespace {
@@ -124,6 +128,23 @@ std::string sqliteError(sqlite3* database) {
     return database == nullptr ? "unknown sqlite error" : sqlite3_errmsg(database);
 }
 
+#ifdef _WIN32
+std::wstring utf8ToWide(const std::string& value) {
+    if (value.empty()) {
+        return {};
+    }
+    const int length = MultiByteToWideChar(
+        CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0);
+    if (length <= 0) {
+        return {};
+    }
+    std::wstring wide(static_cast<std::size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, value.data(), static_cast<int>(value.size()),
+                        wide.data(), length);
+    return wide;
+}
+#endif
+
 }  // namespace
 
 SqliteDatabase::SqliteDatabase(sqlite3* database) : database_(database) {}
@@ -136,10 +157,20 @@ SqliteDatabase::~SqliteDatabase() {
 
 core::Result<std::shared_ptr<SqliteDatabase>> SqliteDatabase::open(
     const std::string& path) {
-    const std::filesystem::path filePath(path);
-    if (filePath.has_parent_path()) {
-        std::error_code error;
-        std::filesystem::create_directories(filePath.parent_path(), error);
+    try {
+#ifdef _WIN32
+        const std::filesystem::path filePath(utf8ToWide(path));
+#else
+        const std::filesystem::path filePath(path);
+#endif
+        if (filePath.has_parent_path()) {
+            std::error_code error;
+            std::filesystem::create_directories(filePath.parent_path(), error);
+        }
+    } catch (const std::filesystem::filesystem_error& error) {
+        return core::fail<std::shared_ptr<SqliteDatabase>>(
+            core::ErrorCode::Database,
+            std::string("创建数据目录失败：") + error.what());
     }
 
     sqlite3* raw = nullptr;

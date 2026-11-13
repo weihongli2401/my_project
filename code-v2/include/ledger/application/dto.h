@@ -92,7 +92,9 @@ struct ReviewBudgetRequest {
 struct BudgetSummary {
     domain::Budget budget;
     std::string applicantName;
+    int applicantLevel = 1;
     std::string projectName;
+    int projectLevel = 1;
     std::string approverName;
 };
 

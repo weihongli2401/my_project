@@ -69,6 +69,8 @@ public:
     virtual core::Status update(const domain::Record& record) = 0;
 
     virtual core::Result<core::Money> sumByOwner(domain::UserId ownerId) = 0;
+
+    virtual core::Result<core::Money> sumAll() = 0;
 };
 
 class BudgetRepository {

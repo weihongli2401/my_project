@@ -136,6 +136,7 @@ std::string StdConsoleIO::readLine(std::string_view prompt) {
     write(prompt);
     std::string line;
     if (!std::getline(std::cin, line)) {
+        eof_ = true;
         return {};
     }
     return fromConsole(line);

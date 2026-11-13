@@ -168,6 +168,8 @@ users 1 ── * operation_logs
 - 建表：已实现；
 - 外键：已启用；
 - 索引：已创建；
-- Repository SQL：未实现，返回 `NotImplemented`；
-- 种子数据：未实现；
-- WAL：尚未启用，后续在 `SqliteDatabase::open` 中按需要评估。
+- Repository SQL：已实现（User/Project/Record/Budget/Approval/Report/Log）；
+- 种子数据：已实现（boss/finance/alice/bob + 三个项目）；
+- 事务：BEGIN IMMEDIATE / COMMIT / ROLLBACK；
+- WAL：尚未启用，后续按需要评估；
+- 数据库删除/业务删除：不提供。

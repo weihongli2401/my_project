@@ -1,71 +1,159 @@
-# 多人共享记账系统 v2 · 框架阶段
+# 多人共享记账系统 v2
 
-这是按第三版需求重建的 C++17 框架，不是可用业务版本。当前只完成：
+按第三版需求重新设计的 C++17 控制台应用。使用分层架构、SQLite 持久化和可回归测试。
 
-- 分层目录和依赖方向；
-- `Result` / `Error` 错误模型；
-- 金额、时间、领域枚举、实体、查询条件；
-- 预算状态机、权限矩阵、输入校验；
-- Repository / UnitOfWork / Clock / PasswordHasher 端口；
-- 应用服务接口和 `NotImplemented` 骨架；
-- SQLite 连接、schema 初始化和 UnitOfWork 骨架；
-- 控制台编码适配和框架自检外壳；
-- 框架测试。
+## 功能
 
-登录、账户、记账、预算、统计、日志等业务用例目前返回 `NotImplemented`。后续按垂直切片实现，见 [docs/06-implementation-roadmap.md](docs/06-implementation-roadmap.md)。
+- 登录、注册、登出；注册只需用户名、密码、权限。
+- 员工：收支记录新增/修改/查询、本人余额、预算申请、统计、本人日志。
+- 老板：全公司账本/预算/统计/日志、预算审批、账户管理、项目管理、异常报告、员工余额一览。
+- 财务：全公司账本/预算/统计/日志、异常报告、员工余额一览。
+- 预算五状态：待审批、已批准、已拒绝、部分执行、已执行。
+- 预算执行额根据关联支出自动重算；优先级 = 账户级别 + 项目级别，仅作展示/参考。
+- 操作日志永久追加；修改记录保存前后快照。
+- 中文控制台编码自动适配：`auto` / `utf8` / `gbk`。
+- SQLite 持久化；默认账户和项目首次启动自动创建。
 
 ## 编译与运行
 
 ```bash
 cd code-v2
 mingw32-make
-./ledger_v2.exe --check
 ./ledger_v2.exe
 ```
 
-测试：
+自检：
 
 ```bash
-mingw32-make test
+./ledger_v2.exe --check
 ```
 
-默认数据库：`data/ledger-v2.db`。可以指定：
+指定数据库：
 
 ```bash
 ./ledger_v2.exe --db data/my-ledger.db
-./ledger_v2.exe --encoding gbk
 ```
+
+编码：
+
+```bash
+./ledger_v2.exe --encoding gbk    # 中文 Windows 控制台
+./ledger_v2.exe --encoding utf8   # UTF-8 终端
+./ledger_v2.exe --encoding auto   # 默认：真实控制台按当前代码页，重定向用 UTF-8
+```
+
+## 默认账户
+
+| 角色 | 用户名 | 密码 |
+|---|---|---|
+| 老板 | `boss` | `Boss@123` |
+| 财务 | `finance` | `Finance@123` |
+| 员工 | `alice` | `Alice@123` |
+| 员工 | `bob` | `Bob@123` |
+
+首次启动自动创建。已有用户时不会覆盖。
+
+## 控制台菜单
+
+### 员工
+
+1. 我的账本 / 查询
+2. 新增收支记录
+3. 修改收支记录
+4. 预算申请（查看/提交）
+5. 统计分析
+6. 操作日志
+0. 退出登录
+
+### 老板
+
+1. 全部账本 / 查询
+2. 待审批预算（按优先级）
+3. 审批预算
+4. 账户管理（查看/创建/修改权限和密码）
+5. 项目管理
+6. 统计分析
+7. 异常报告
+8. 操作日志
+9. 员工余额一览
+0. 退出登录
+
+### 财务
+
+1. 全部账本 / 查询
+2. 预算查询
+3. 统计分析
+4. 提交异常报告
+5. 查看异常报告
+6. 操作日志
+7. 员工余额一览
+0. 退出登录
+
+## 架构
+
+```text
+presentation  ConsoleIO / ConsoleApp
+      ↓
+application   Auth/Admin/Record/Budget/Report/Analytics/Log 服务
+      ↓
+domain        枚举/实体/状态机/权限/校验
+      ↓
+core          Result/Error/Money/Timestamp
+      ↑
+infrastructure SQLite Repository / UnitOfWork / Clock / PasswordHasher / Seed
+```
+
+- 只有 `main.cpp` 同时看到所有层；
+- 应用层不出现 SQL 和 `std::cin/std::cout`；
+- 权限只经过 `AuthorizationPolicy`；
+- 预算状态只经过 `BudgetStateMachine`；
+- 写操作和审计日志共享一个 `UnitOfWork` 事务。
 
 ## 目录
 
 ```text
 code-v2/
-├── docs/                    设计与逐文件/逐函数说明
-├── include/ledger/
-│   ├── core/                错误、Result、金额、时间
-│   ├── domain/              枚举、实体、过滤条件、状态机、权限、校验
-│   ├── application/         端口、DTO、服务骨架
-│   ├── infrastructure/      SQLite、时钟、密码散列占位
-│   └── presentation/        控制台 IO 和框架外壳
-├── src/                     与 include 对应的实现
-├── tests/                   框架测试
+├── docs/
+├── include/ledger/core|domain|application|infrastructure|presentation
+├── src/
+├── tests/framework_tests.cpp
+├── data/
 ├── Makefile
 └── README.md
 ```
 
-## 阅读顺序
+## 测试
 
-1. [docs/00-overview.md](docs/00-overview.md)：框架范围和当前状态。
-2. [docs/01-requirements-and-acceptance.md](docs/01-requirements-and-acceptance.md)：用例验收矩阵。
-3. [docs/02-architecture.md](docs/02-architecture.md)：分层、依赖、错误和事务。
-4. [docs/03-database-schema.md](docs/03-database-schema.md)：数据库结构。
-5. [docs/04-budget-state-machine.md](docs/04-budget-state-machine.md)：预算状态机。
-6. [docs/05-file-class-function-reference.md](docs/05-file-class-function-reference.md)：每个文件、类、函数的职责。
-7. [docs/06-implementation-roadmap.md](docs/06-implementation-roadmap.md)：后续实现顺序和完成标准。
+```bash
+mingw32-make test
+```
 
-## 范围假设
+覆盖：
 
-- 严格按第三版需求；不补实验一的共享账本/结算功能。
-- 使用控制台界面；GUI 不在本阶段范围。
-- 允许全新数据库，不兼容旧 `code/` 的数据。
-- 旧 `code/` 保留作对照，验收通过后再替换。
+- Money/Timestamp/Result；
+- 预算状态机、权限矩阵；
+- 登录、注册、账户创建/修改；
+- 收支新增/修改/余额；
+- 预算提交、审批、重复审批、执行额重算；
+- 统计/公司余额；
+- 异常报告与重复报告；
+- 日志范围；
+- 优先级排序；
+- SQLite schema 与事务。
+
+## 文档
+
+- [docs/00-overview.md](docs/00-overview.md)
+- [docs/01-requirements-and-acceptance.md](docs/01-requirements-and-acceptance.md)
+- [docs/02-architecture.md](docs/02-architecture.md)
+- [docs/03-database-schema.md](docs/03-database-schema.md)
+- [docs/04-budget-state-machine.md](docs/04-budget-state-machine.md)
+- [docs/05-file-class-function-reference.md](docs/05-file-class-function-reference.md)
+- [docs/06-implementation-roadmap.md](docs/06-implementation-roadmap.md)
+
+## 说明
+
+- 旧 `code/` 保留作对照，v2 使用新数据库。
+- 当前为控制台界面；实验三不强制 GUI。
+- 密码使用加盐、迭代 SHA-256，仅用于课程项目；生产应使用 Argon2/bcrypt/PBKDF2。
+- 不接外部财务系统，不做银行/工资/税务，不设量化性能指标。

@@ -56,6 +56,8 @@ public:
                  AuditService& audit);
 
     core::Result<std::vector<domain::User>> listUsers(const domain::User& actor);
+    core::Result<std::vector<domain::User>> listEmployees(
+        const domain::User& actor);
     core::Result<domain::User> createUser(const domain::User& actor,
                                           const CreateUserRequest& request);
     core::Status updateUser(const domain::User& actor,

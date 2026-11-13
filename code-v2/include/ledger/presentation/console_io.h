@@ -14,6 +14,7 @@ public:
     virtual void writeLine(std::string_view text) = 0;
     virtual std::string readLine(std::string_view prompt) = 0;
     virtual std::string readPassword(std::string_view prompt) = 0;
+    virtual bool eof() const = 0;
 };
 
 class StdConsoleIO : public ConsoleIO {
@@ -30,6 +31,7 @@ public:
     void writeLine(std::string_view text) override;
     std::string readLine(std::string_view prompt) override;
     std::string readPassword(std::string_view prompt) override;
+    bool eof() const override { return eof_; }
 
 private:
     std::string toConsole(std::string_view utf8) const;
@@ -37,6 +39,7 @@ private:
 
     int outputCodePage_ = 65001;
     int inputCodePage_ = 65001;
+    bool eof_ = false;
 };
 
 }  // namespace ledger::presentation

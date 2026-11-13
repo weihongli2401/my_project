@@ -1,6 +1,6 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -O2 \
-	-finput-charset=UTF-8 -fexec-charset=UTF-8 -Iinclude
+	-finput-charset=UTF-8 -fexec-charset=UTF-8 -MMD -MP -Iinclude
 
 # 本机 MSYS2 SQLite；其他环境可覆盖：
 #   make SQLITE_CFLAGS=... SQLITE_LIBS=...
@@ -15,6 +15,7 @@ APP_SRCS := $(wildcard src/*.cpp src/core/*.cpp src/domain/*.cpp \
 CORE_SRCS := $(filter-out src/main.cpp,$(APP_SRCS))
 APP_OBJS := $(APP_SRCS:.cpp=.o)
 CORE_OBJS := $(CORE_SRCS:.cpp=.o)
+DEPS := $(APP_OBJS:.o=.d) tests/framework_tests.d
 
 .PHONY: all test run clean
 
@@ -39,4 +40,6 @@ run: $(APP)
 	./$(APP)
 
 clean:
-	rm -f $(APP_OBJS) tests/*.o $(APP) $(TEST)
+	rm -f $(APP_OBJS) $(DEPS) tests/*.o $(APP) $(TEST)
+
+-include $(DEPS)

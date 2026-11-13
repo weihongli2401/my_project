@@ -1,145 +1,104 @@
-# 06 · 实施路线图
+# 06 · 实施状态与后续边界
 
-## 原则
+## 1. 已完成
 
-- 一次只做一个垂直切片；
-- 每个切片从端口/测试开始，再写 SQL，再写服务，最后接菜单；
-- 切片未通过验收，不开始下一个；
-- 每个切片都必须有：领域/服务测试、SQLite 集成测试、权限反向测试、失败回滚测试、控制台脚本回归；
-- 不在浏览器/终端里“点一遍看起来没报错”就算完成。
+### 框架基线
 
-## 切片 0：框架基线（当前）
-
-- [x] 目录和分层；
-- [x] Result/Error；
-- [x] Money/Timestamp；
-- [x] 领域枚举/实体；
+- [x] core/domain/application/infrastructure/presentation 分层；
+- [x] Result/Error/Money/Timestamp；
+- [x] 领域枚举、实体、过滤条件；
 - [x] 预算状态机；
 - [x] 权限矩阵；
 - [x] 输入校验；
-- [x] 端口/DTO/服务骨架；
-- [x] SQLite 连接与 schema；
-- [x] UnitOfWork 事务骨架；
+- [x] 端口、DTO、服务接口；
+- [x] SQLite schema、UnitOfWork、Repository；
 - [x] 控制台编码；
-- [x] 框架测试；
+- [x] 框架/集成测试；
 - [x] 逐文件/类/函数文档。
 
-完成标准：`mingw32-make test` 通过，`ledger_v2.exe --check` 通过。
+### 认证与账户
 
-## 切片 1：认证与账户
+- [x] 加盐迭代 SHA-256；
+- [x] 登录、注册、登出；
+- [x] 账户查询、创建、修改权限/状态/密码；
+- [x] 默认账户种子；
+- [x] 登录失败、停用、重复用户名、权限反向测试。
 
-范围：
+### 项目与收支
 
-- UserRepository 的 SQLite 实现；
-- 密码散列实现（替换 StubPasswordHasher）；
-- AuthService::login/registerUser/logout；
-- AdminService::listUsers/createUser/updateUser；
-- 注册/登录/账户菜单；
-- 登录失败、停用、重复用户名、同名重试、老板自降级等测试。
+- [x] ProjectRepository / RecordRepository；
+- [x] 项目创建/修改；
+- [x] 收支新增/修改/查询；
+- [x] 有符号金额、余额、负余额；
+- [x] 记录修改前后快照；
+- [x] 多条件查询；
+- [x] 记录与日志同事务。
 
-完成标准：
+### 预算与执行
 
-- 正确密码登录；错误密码/停用账户失败；
-- 注册后能登录；重复用户名被拒绝；失败不残留用户；
-- 老板能创建/修改账户；员工/财务不能；
-- 所有写操作同事务；
-- 菜单可以注册、登录、退出。
+- [x] BudgetRepository / ApprovalRepository；
+- [x] 提交、审批、拒绝理由、重复审批；
+- [x] 五状态；
+- [x] 关联支出执行额重算；
+- [x] 修改/解除关联后的状态回退；
+- [x] 账户级别 + 项目级别优先级排序。
 
-## 切片 2：项目与收支
+### 财务、统计、日志
 
-范围：
+- [x] ReportRepository / LogRepository；
+- [x] 财务异常报告、老板查看、财务看自己；
+- [x] 统计（员工/项目/类别）；
+- [x] 公司余额/员工余额；
+- [x] 日志永久追加、员工只看自己；
+- [x] 关键操作日志。
 
-- ProjectRepository/RecordRepository 的 SQLite 实现；
-- AdminService 项目部分；
-- RecordService::createRecord/updateRecord/queryRecords/employeeBalance；
-- 员工记账菜单、查询菜单；
-- 余额一致性测试；
-- 记录修改前后快照。
+### 控制台
 
-完成标准：
+- [x] 登录、注册；
+- [x] 员工菜单；
+- [x] 老板菜单；
+- [x] 财务菜单；
+- [x] 账户/项目管理；
+- [x] 统计/报告/日志/余额一览；
+- [x] EOF、空输入、返回/取消；
+- [x] auto/utf8/gbk 编码。
 
-- 正/负金额、余额计算；
-- 员工不能看/改他人记录；
-- 修改记录后余额更新；
-- 多条件查询；
-- 记录和日志同事务。
+### 验证
 
-## 切片 3：预算与执行
+- [x] `mingw32-make test` 通过；
+- [x] `ledger_v2.exe --check` 通过；
+- [x] 默认账户可登录；
+- [x] 员工/老板/财务主流程手工验证；
+- [x] 脚本化输入验证员工新增/查询/预算、老板审批、财务报告。
 
-范围：
+## 2. 当前不做
 
-- BudgetRepository/ApprovalRepository 的 SQLite 实现；
-- BudgetService::submitBudget/reviewBudget/queryBudgets/pendingPriority；
-- BudgetExecutionService::recalculate；
-- 预算提交/审批/优先级菜单；
-- 五状态和执行额测试。
+- 不实现 GUI。实验三不强制图形界面；当前 Qt 工具链是 MSVC，现有 g++ 不能直接链接。
+- 不补实验一的共享账本/邀请/结算。
+- 不接外部财务系统、银行、工资、税务。
+- 不设量化性能指标。
+- 不实现独立安全模块。
+- 不删除业务记录/日志。
 
-完成标准：
+## 3. 后续可选增强
 
-- 待审批 -> 批准/拒绝；拒绝理由必填；
-- 重复审批冲突；
-- 关联支出后部分执行/已执行；
-- 修改/解除关联后执行额重算；
-- 优先级排序正确且只影响展示。
+如果课程或后续实验需要，可以按以下顺序做：
 
-## 切片 4：财务、统计、日志
+1. **端到端脚本测试**：把控制台输入序列固化为测试脚本，覆盖每个菜单。
+2. **数据迁移**：为旧 `code/` 数据提供迁移工具（当前不兼容）。
+3. **GUI**：确定 MSVC/Qt 或 Win32 工具链后单独实现，不混入业务层。
+4. **性能与索引**：在真实数据规模下评估 WAL、分页、统计 SQL。
+5. **密码方案升级**：Argon2/bcrypt/PBKDF2。
 
-范围：
+## 4. 风险与约束
 
-- ReportRepository/LogRepository 的 SQLite 实现；
-- ReportService、AnalyticsService、LogService；
-- 异常报告、统计、日志菜单；
-- 员工/老板/财务可见范围测试。
-
-完成标准：
-
-- 财务提交报告、老板查看、财务看自己；
-- 统计净额与公司余额一致；
-- 日志永久追加、员工只看自己；
-- 统计按员工/项目/类别。
-
-## 切片 5：控制台体验与端到端
-
-范围：
-
-- 所有菜单的返回/取消/EOF；
-- 失效输入、空列表、超长文本；
-- 中文编码 auto/gbk/utf8；
-- 失败后重试与事务恢复；
-- 端到端脚本：员工记账 -> 预算 -> 老板审批 -> 支出 -> 财务报告 -> 老板查看日志。
-
-完成标准：
-
-- 所有角色主流程可走通；
-- 关键异常不崩溃；
-- 重启后数据仍在；
-- `--check` 和完整测试通过；
-- 文档状态更新。
-
-## 切片 6：替换旧 code
-
-- 旧 `code/` 保留为 `code-v1-reference`（或 Git tag）；
-- 新 `code-v2/` 通过验收后改名为 `code/`；
-- 更新根 README 和提交说明；
-- 不在同一次提交里同时改业务和换目录。
-
-## 风险与对策
-
-| 风险 | 对策 |
+| 风险 | 当前对策 |
 |---|---|
-| 一次实现太多，UI 和服务互相污染 | 垂直切片，先服务测试后菜单 |
-| SQL 散落 | 只允许出现在 infrastructure Repository |
-| 状态转换绕过状态机 | code review 检查 `status =` 赋值 |
-| 事务和日志不一致 | 强制传 UnitOfWork 给 AuditService |
-| 编码回归 | 每个切片跑 gbk/utf8 输出检查 |
-| 同名/重复提交回归 | 固定测试：失败后同名同键重试 |
-| 旧功能丢失 | 旧 code 保留，直到新版本通过验收 |
-
-## 每切片交付物
-
-1. 服务接口实现；
-2. SQLite Repository；
-3. 单元/集成测试；
-4. 控制台菜单；
-5. 文档状态更新；
-6. 一次独立 Git 提交。
+| 应用服务绕过权限 | 服务入口统一 `AuthorizationPolicy::require` |
+| 预算状态被直接改 | 唯一入口 `BudgetStateMachine` |
+| SQL 散落 | 只在 infrastructure Repository |
+| 日志与业务不一致 | `AuditService` 强制共享 UnitOfWork |
+| 中文终端乱码 | `StdConsoleIO` 编码转换 + `--encoding` |
+| 头文件改动导致旧对象 ABI 不一致 | Makefile 使用 `-MMD -MP` 依赖文件 |
+| EOF 导致菜单死循环 | `ConsoleIO::eof` + `InputClosed` 退出 |
+| 用户名唯一导致“重建同名”失败 | 提供账户修改权限/密码，而不是重复创建 |
