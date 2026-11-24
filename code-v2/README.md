@@ -178,6 +178,16 @@ mingw32-make test
 - 优先级排序；
 - SQLite schema 与事务。
 
+## UML
+
+按原图四种类型重画，并给出了逐项代码映射：
+
+- [UML 类图](UML/UML类图.png)
+- [UML 包图](UML/UML包图.png)
+- [UML 用例图](UML/UML用例图.png)
+- [UML 时序图](UML/UML时序图.png)
+- [UML 与代码对应说明](UML/UML与代码对应说明.md)
+
 ## 文档
 
 - [docs/00-overview.md](docs/00-overview.md)

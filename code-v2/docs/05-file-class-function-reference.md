@@ -448,6 +448,11 @@
 | `data/.gitkeep` | 保留数据目录 |
 | `tools/reset-data.ps1` | 测试用清库脚本：删除 DB/WAL/SHM/JOURNAL，再调用 `--check` 初始化 |
 | `tools/reset-data.bat` | PowerShell 脚本的 Windows 批处理入口（绕过执行策略） |
+| `UML/UML类图.puml` / `.png` | 核心类图；类/接口/关系与代码对应 |
+| `UML/UML包图.puml` / `.png` | 分层包图；依赖方向与目录对应 |
+| `UML/UML用例图.puml` / `.png` | 三角色用例；审批用 extend 表达二选一 |
+| `UML/UML时序图.puml` / `.png` | 预算提交/审批/关联支出/执行重算主链 |
+| `UML/UML与代码对应说明.md` | UML 元素到文件、类、方法、用例的逐项映射 |
 
 ---
 
