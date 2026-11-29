@@ -1,0 +1,7 @@
+*.o
+*.d
+*.exe
+*.stackdump
+data/*.db
+data/*.db-*
+!data/.gitkeep

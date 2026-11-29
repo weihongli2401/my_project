@@ -1,0 +1,119 @@
+@startuml
+title 多人共享记账系统 v2 - 预算提交、审批与执行时序图
+!pragma layout smetana
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+
+actor "员工" as Employee
+actor "老板" as Boss
+participant "ConsoleApp" as UI
+participant "BudgetService" as BudgetService
+participant "RecordService" as RecordService
+participant "BudgetExecutionService" as Execution
+participant "BudgetStateMachine" as StateMachine
+participant "AuditService" as Audit
+participant "UnitOfWork\n(SqliteUnitOfWork)" as UoW
+database "SQLite\nledger-v2.db" as DB
+
+== 1. 员工提交预算 ==
+Employee -> UI : 选择项目、额度、用途
+UI -> BudgetService : submitBudget(actor, request)
+activate BudgetService
+BudgetService -> UoW : create(); begin()
+activate UoW
+UoW -> DB : BEGIN IMMEDIATE
+BudgetService -> UoW : projects().findById(projectId)
+UoW -> DB : SELECT project
+DB --> UoW : project row
+UoW --> BudgetService : Project
+BudgetService -> BudgetService : 校验金额/用途/项目启用
+BudgetService -> UoW : budgets().create(budget)
+UoW -> DB : INSERT budgets
+BudgetService -> Audit : record(uow, "提交预算", ...)
+Audit -> UoW : logs().append(log)
+UoW -> DB : INSERT operation_logs
+BudgetService -> UoW : commit()
+UoW -> DB : COMMIT
+deactivate UoW
+BudgetService --> UI : Result<BudgetSummary>
+deactivate BudgetService
+UI --> Employee : 显示已提交/错误
+
+== 2. 老板审批预算 ==
+Boss -> UI : 选择待审批预算并作出决定
+UI -> BudgetService : reviewBudget(actor, request)
+activate BudgetService
+BudgetService -> UoW : create(); begin()
+activate UoW
+UoW -> DB : BEGIN IMMEDIATE
+BudgetService -> UoW : budgets().findById(budgetId)
+UoW -> DB : SELECT budget
+DB --> UoW : budget row
+UoW --> BudgetService : Budget(status=Pending)
+alt 批准
+    BudgetService -> StateMachine : approve(Pending)
+    StateMachine --> BudgetService : Approved
+else 拒绝
+    BudgetService -> StateMachine : reject(Pending)
+    StateMachine --> BudgetService : Rejected
+end
+BudgetService -> UoW : budgets().update(budget)
+UoW -> DB : UPDATE budgets
+BudgetService -> UoW : approvals().create(approval)
+UoW -> DB : INSERT approvals
+BudgetService -> Audit : record(uow, "批准/拒绝预算", ...)
+Audit -> UoW : logs().append(log)
+UoW -> DB : INSERT operation_logs
+BudgetService -> UoW : commit()
+UoW -> DB : COMMIT
+deactivate UoW
+BudgetService --> UI : Result<BudgetSummary>
+deactivate BudgetService
+UI --> Boss : 显示审批结果/错误
+
+== 3. 员工关联支出并触发执行重算 ==
+Employee -> UI : 新增负数支出，选择已批准预算
+UI -> RecordService : createRecord(actor, request)
+activate RecordService
+RecordService -> UoW : create(); begin()
+activate UoW
+UoW -> DB : BEGIN IMMEDIATE
+RecordService -> UoW : budgets().findById(budgetId)
+UoW -> DB : SELECT budget
+DB --> UoW : budget row
+RecordService -> RecordService : 校验本人/已批准/金额为负
+RecordService -> UoW : records().create(record)
+UoW -> DB : INSERT records
+RecordService -> Execution : recalculate(uow, budgetId)
+activate Execution
+Execution -> UoW : budgets().sumExecuted(budgetId)
+UoW -> DB : SELECT SUM(-amount_cents)
+DB --> UoW : executed amount
+UoW --> Execution : Money
+Execution -> StateMachine : fromExecution(budget)
+StateMachine --> Execution : Approved/Partial/Executed
+Execution -> UoW : budgets().update(budget)
+UoW -> DB : UPDATE budgets
+deactivate Execution
+RecordService -> Audit : record(uow, "新增收支记录", ...)
+Audit -> UoW : logs().append(log)
+UoW -> DB : INSERT operation_logs
+RecordService -> UoW : commit()
+UoW -> DB : COMMIT
+deactivate UoW
+RecordService --> UI : Result<RecordSummary>
+deactivate RecordService
+UI --> Employee : 显示记录和执行状态
+
+note over BudgetService, DB
+  一个写用例一个 UnitOfWork；
+  业务数据、审批记录、操作日志同事务。
+  任一步失败 rollback，不留下半成品。
+end note
+note over RecordService, StateMachine
+  预算状态只由 BudgetStateMachine 推导；
+  RecordService 不直接修改 status。
+end note
+
+@enduml

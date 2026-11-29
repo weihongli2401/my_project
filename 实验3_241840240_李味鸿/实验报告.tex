@@ -1,0 +1,421 @@
+% ============================================================
+% 实验三：软件实现与构建 —— 实验报告排版骨架
+%
+% 说明：
+%   1. 本文件是“排版骨架 + 事实索引”，不是可由大模型直接提交的报告正文。
+%   2. 所有 \TODO{...} 必须由作者本人用本人语言补写或改写。
+%   3. 表格中的事实请在提交前逐项核对；UML 图不放入报告正文，
+%      按实验要求单独放在同级的 UML/ 文件夹中。
+%   4. 编译方式：xelatex 实验报告.tex（建议运行两次，生成目录和页码）。
+% ============================================================
+\documentclass[UTF8,12pt,a4paper]{ctexart}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{float}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black
+}
+
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{实验三：软件实现与构建}
+\fancyhead[R]{241840240 李味鸿}
+\fancyfoot[C]{第 \thepage\ 页 / 共 \pageref{LastPage} 页}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{【待本人补写】}#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\begin{document}
+
+% ============================================================
+% 封面
+% ============================================================
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+
+  {\Large 软件工程2026秋\par}
+  \vspace{1.2cm}
+
+  {\Huge\bfseries 实验三：软件实现与构建\par}
+  \vspace{0.5cm}
+  {\LARGE 实验报告\par}
+
+  \vspace{2.2cm}
+  \begin{tabular}{rl}
+    学号：& 241840240 \\
+    姓名：& 李味鸿 \\
+  \end{tabular}
+
+  \vfill
+  {\large 2026年11月29日\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{实验目的与环境}
+
+\subsection{实验目的}
+\TODO{用本人语言写 3--5 句：本实验要完成什么，和实验二的设计是什么关系。}
+
+\subsection{实验环境}
+\begin{table}[H]
+  \centering
+  \caption{实验环境}
+  \begin{tabularx}{\textwidth}{p{0.24\textwidth}X}
+    \toprule
+    项目 & 内容 \\
+    \midrule
+    操作系统 & Windows \\
+    编程语言 & C++17 \\
+    编译器 & g++（MinGW-w64）14.2.0 \\
+    构建工具 & GNU Make \\
+    数据库 & SQLite 3 \\
+    界面形态 & 控制台程序（实验不强制 GUI） \\
+    UML 工具 & PlantUML 1.2024.3 \\
+    代码目录 & \file{code-v2/} \\
+    UML 目录 & \file{UML/} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\TODO{如果老师要求写具体操作系统版本、IDE、依赖安装方式，请在这里补充。}
+
+% ============================================================
+\section{UML 设计与代码映射}
+
+\subsection{实验二 UML 的复核与重画}
+% 素材提示：本段是事实说明，提交前请用本人语言改写。
+在进入编码前，我复核了实验二阶段形成的 UML。复核后发现旧图与实验三实际实现之间存在明显不一致，因此我在实现阶段重新绘制了 UML。主要原因如下：
+
+\begin{itemize}[leftmargin=2em]
+  \item 旧用例图把“批准预算”和“拒绝预算”同时画成“审批预算”的
+        \texttt{include}，语义上会变成一次审批必须同时批准和拒绝；
+  \item 旧类图、包图和时序图面向旧版实现，没有体现实验三代码中的
+        \texttt{UnitOfWork}、Repository 端口、审计服务和预算执行重算；
+  \item 旧报告正文一方面写“选择了三种图”，另一方面又说明生成了四个图，
+        前后表述不一致。
+\end{itemize}
+
+为避免 UML、代码和报告三者互相矛盾，我主动重画了四类 UML，旧 UML 不再作为实验三的提交内容。实验三说明允许实验二设计与实验三实现存在差异，并鼓励根据最新实现修订设计；本报告中的 UML 即按 \file{code-v2/} 的实际结构修订后的版本。
+
+\subsection{新 UML 文件}
+新 UML 图不放入报告正文，统一放在同级 \file{UML/} 文件夹中：
+
+\begin{table}[H]
+  \centering
+  \caption{UML 文件清单}
+  \begin{tabularx}{\textwidth}{p{0.18\textwidth}p{0.32\textwidth}X}
+    \toprule
+    类型 & 文件 & 用途 \\
+    \midrule
+    类图 & \file{UML类图.png}\newline\file{UML类图.puml} & 领域实体、服务、端口、基础设施实现 \\
+    包图 & \file{UML包图.png}\newline\file{UML包图.puml} & 分层目录和依赖方向 \\
+    用例图 & \file{UML用例图.png}\newline\file{UML用例图.puml} & 访客、员工、老板、财务的用例 \\
+    时序图 & \file{UML时序图.png}\newline\file{UML时序图.puml} & 预算提交、审批、关联支出、执行重算 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{UML 到代码的对应}
+\subsubsection{按图类型对应}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{UML 类型与代码结构}
+  \begin{tabularx}{\textwidth}{p{0.17\textwidth}p{0.37\textwidth}X}
+    \toprule
+    UML & 代码位置 & 对应关系 \\
+    \midrule
+    类图 & \file{include/ledger/}\newline\file{domain/}\newline
+           \file{application/}\newline\file{src/infrastructure/} &
+           类图中的实体、服务、Repository 端口和 SQLite 实现分别对应这些目录 \\
+    包图 & \file{src/} 与 \file{include/ledger/} &
+           五个分层包：core、domain、application、infrastructure、presentation \\
+    用例图 & \file{src/presentation/}\newline\file{console\_app.cpp} &
+           每个角色菜单对应一个控制台入口，再调用 application 层服务 \\
+    时序图 & \file{src/application/}\newline\file{services.cpp} &
+           时序消息对应服务方法、UnitOfWork 事务和 BudgetStateMachine 状态转换 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{按关键元素对应}
+
+\begingroup\small
+\begin{longtable}{p{0.30\textwidth}p{0.29\textwidth}p{0.29\textwidth}}
+  \caption{UML 元素与代码文件/方法对应}\\
+  \toprule
+  UML 元素 & 代码位置 & 说明 \\
+  \midrule
+  \endfirsthead
+  \toprule
+  UML 元素 & 代码位置 & 说明 \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+
+  \texttt{User}、\texttt{Project}、\texttt{Record}、\texttt{Budget}、
+  \texttt{Approval}、\texttt{AnomalyReport}、\texttt{OperationLog}
+  & \file{include/ledger/domain/}\newline\file{entities.h}
+  & 领域实体；金额、时间和状态字段与数据库表对应 \\
+
+  \texttt{BudgetStateMachine}
+  & \file{include/ledger/domain/}\newline\file{budget\_state\_machine.h}
+  & 预算状态唯一转换入口 \\
+
+  \texttt{AuthorizationPolicy}
+  & \file{include/ledger/domain/}\newline\file{authorization.h}
+  & 角色权限矩阵；员工只能访问本人数据 \\
+
+  \texttt{AuthService}、\texttt{AdminService}、
+  \texttt{RecordService}、\texttt{BudgetService}、
+  \texttt{ReportService}、\texttt{AnalyticsService}、\texttt{LogService}
+  & \file{src/application/}\newline\file{services.cpp}
+  & 应用服务；负责事务、权限、业务规则和审计 \\
+
+  \texttt{UnitOfWork}、Repository 接口
+  & \file{include/ledger/}\newline\file{application/}\newline\file{ports.h}
+  & 数据访问端口；应用层不直接出现 SQL \\
+
+  \texttt{SqliteUnitOfWork}、七个 \texttt{Sqlite*Repository}
+  & \file{src/infrastructure/}\newline\file{sqlite\_unit\_of\_work.cpp}
+  & SQLite 实现；BEGIN IMMEDIATE / COMMIT / ROLLBACK \\
+
+  \texttt{SqliteDatabase}
+  & \file{src/infrastructure/}\newline\file{sqlite\_database.cpp}
+  & 连接、外键、schema 初始化 \\
+
+  \texttt{Sha256PasswordHasher}、\texttt{SystemClock}
+  & \file{src/infrastructure/}\newline\file{sha256\_password\_}\newline
+    \file{hasher.cpp}\newline\file{system\_clock.cpp}
+  & 密码散列和系统时间实现 \\
+
+  \texttt{ConsoleApp}、\texttt{ConsoleIO}
+  & \file{src/presentation/}
+  & 登录、注册和员工/老板/财务菜单；控制台编码转换 \\
+
+  用例“审批预算”
+  & \texttt{BudgetService::}\newline\texttt{reviewBudget}\newline
+    + \texttt{BudgetStateMachine}
+  & 批准/拒绝二选一；拒绝理由必填；重复审批冲突 \\
+
+  用例“新增收支记录”
+  & \texttt{RecordService::}\newline\texttt{createRecord}
+  & 负数支出可关联已批准预算，并触发执行重算 \\
+
+  时序消息 \texttt{submitBudget}
+  & \texttt{BudgetService::}\newline\texttt{submitBudget}
+  & 校验项目、金额、用途；状态置为 Pending \\
+
+  时序消息 \texttt{recalculate}
+  & \texttt{BudgetExecutionService}\newline\texttt{::recalculate}
+  & 汇总关联支出，推导 Approved/Partial/Executed \\
+
+\end{longtable}
+\endgroup
+
+\TODO{用 1--2 段说明：你实际是如何“从 UML 走到代码”的。例如先按包图建目录，再按类图写实体/接口，再按用例图写服务，最后按时序图补事务和审计。}
+
+% ============================================================
+\section{代码实现}
+
+\subsection{分层结构}
+\begin{table}[H]
+  \centering
+  \small
+  \caption{代码分层}
+  \begin{tabularx}{\textwidth}{p{0.18\textwidth}p{0.34\textwidth}X}
+    \toprule
+    层 & 目录 & 职责 \\
+    \midrule
+    core & \file{include/ledger/core/} & Result/Error、Money、Timestamp \\
+    domain & \file{include/ledger/domain/} & 实体、枚举、状态机、权限、校验 \\
+    application & \file{include/ledger/}\newline\file{application/} & 端口、DTO、服务声明 \\
+    infrastructure & \file{src/infrastructure/} & SQLite、密码散列、时钟、种子数据 \\
+    presentation & \file{src/presentation/} & 控制台输入输出和菜单 \\
+    组合根 & \file{src/main.cpp} & 参数解析、编码、数据库、服务装配 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{关键实现}
+\TODO{用本人语言写：你重点检查了哪些实现，例如事务边界、权限矩阵、预算状态机、审计日志、中文编码、SQLite 路径。}
+
+\subsection{源代码规模}
+根据对 \file{code-v2/src} 和 \file{code-v2/include} 下 \file{.cpp}、\file{.h} 文件的统计，共约 7265 行（含空行和注释，不含 \file{tests/} 和文档）。该规模高于实验要求的 1500 行。
+
+\TODO{如果老师要求按 cloc 或纯代码行统计，请用工具重新统计后替换上面的数字，并说明统计口径。}
+
+% ============================================================
+\section{大模型辅助代码实现}
+
+\subsection{让大模型做的工作}
+\begin{longtable}{p{0.18\textwidth}p{0.38\textwidth}p{0.36\textwidth}}
+  \caption{大模型辅助工作记录}\\
+  \toprule
+    阶段 & 让大模型做的工作 & 产出/结果 \\
+  \midrule
+  \endfirsthead
+  \toprule
+    阶段 & 让大模型做的工作 & 产出/结果 \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+
+  代码框架
+  & 按 core/domain/application/infrastructure/presentation 分层搭建 C++17 项目；
+    设计 Result/Error、端口和 DTO
+  & 形成 \file{code-v2/} 的分层骨架和 Makefile \\
+
+  业务实现
+  & 实现登录/注册、账户、收支、预算审批、统计、异常报告、日志；
+    实现 SQLite Repository 和 UnitOfWork 事务
+  & 可运行的控制台程序；主流程可完成 \\
+
+  测试
+  & 根据需求设计集成测试和边界测试；
+    覆盖权限、预算执行回退、重复审批、重复报告、日志范围
+  & \file{mingw32-make test} 全部通过 \\
+
+  UML
+  & 复核旧 UML，重画类图、包图、用例图、时序图；
+    整理 UML 与代码的对应关系
+  & \file{UML/} 下的 8 个文件（4 个 png + 4 个 puml） \\
+
+  文档/脚本
+  & 整理文件/类/函数说明、README、测试数据重置脚本
+  & \file{docs/05-file-class-}\newline
+    \file{function-reference.md}\newline
+    \file{tools/reset-data.*} \\
+
+\end{longtable}
+
+\subsection{不符合预期时的处理}
+\begin{longtable}{p{0.24\textwidth}p{0.32\textwidth}p{0.36\textwidth}}
+  \caption{典型偏差与处理}\\
+  \toprule
+    问题 & 大模型的初始结果 & 我的处理 \\
+  \midrule
+  \endfirsthead
+  \toprule
+    问题 & 大模型的初始结果 & 我的处理 \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+
+  审批用例语义
+  & 旧用例图把“批准”和“拒绝”同时 \texttt{include} 到“审批预算”，语义错误
+  & 改为两个 \texttt{extend} 分支，明确批准/拒绝二选一 \\
+
+  中文绝对路径
+  & SQLite 打开绝对中文路径失败
+  & 在 Windows 下改用 \texttt{sqlite3\_open16}，并把命令行参数统一转成 UTF-8 \\
+
+  控制台 EOF
+  & 管道输入结束后菜单循环，提示无限重复
+  & 增加 \texttt{ConsoleIO::eof()} 和 \texttt{InputClosed}，输入结束即退出 \\
+
+  头文件变更后的旧对象
+  & 修改接口后旧 \file{.o} 仍被链接，出现异常崩溃
+  & 使用 \file{-MMD -MP} 生成依赖文件，并在验证时彻底清理后重编译 \\
+
+  编译错误
+  & 使用 \texttt{std::setw} 时缺少头文件
+  & 补充 \texttt{<iomanip>} 等必要头文件后重新编译 \\
+
+\end{longtable}
+
+\subsection{人工检查与使用边界}
+\TODO{用本人语言写：你如何逐行阅读/检查生成的代码；你运行了哪些测试；哪些部分你仍然不完全理解或需要后续改进。}
+
+% ============================================================
+\section{编译与运行结果}
+
+\subsection{编译}
+\begin{verbatim}
+cd code-v2
+mingw32-make
+mingw32-make test
+\end{verbatim}
+
+\TODO{粘贴实际编译输出，或放编译成功截图。不要只写“编译成功”而不给证据。}
+
+\subsection{运行}
+\begin{verbatim}
+.\ledger_v2.exe --check
+.\ledger_v2.exe
+\end{verbatim}
+
+本实验不要求图形界面，\file{code-v2} 的实际运行界面是控制台。旧 \file{UI界面图/} 中的图片只是设计草图，既没有完成，也不是本实验的必需交付物；报告中不使用它们作为“已实现界面”。
+
+\TODO{在这里粘贴控制台运行结果：登录、员工记账/查询、老板审批、财务报告等。建议每段输出前用一句话说明该段验证了什么。}
+
+% ============================================================
+\section{Git 远程仓库管理}
+
+\TODO{填写远程仓库地址、分支名、关键提交哈希，并放入远程仓库页面截图。提交前确认本地提交已经 push。}
+
+\begin{verbatim}
+git remote -v
+git branch -vv
+git log --oneline --decorate -5
+git status
+\end{verbatim}
+
+\TODO{粘贴上述命令的实际输出，以及远程仓库的提交记录截图。}
+
+% ============================================================
+\section{总结与反思}
+
+\TODO{用本人语言写：本实验最大的收获、遇到的困难、对大模型辅助开发的看法、后续可改进点。不要写成空泛的套话。}
+
+% ============================================================
+\section*{参考文献}
+\addcontentsline{toc}{section}{参考文献}
+
+\TODO{按学校要求列出引用。可以包括 C++ 标准、SQLite 文档、PlantUML 文档、Google C++ Style Guide 等；正文引用处使用 \texttt{\textbackslash cite\{...\}}。}
+
+\begin{thebibliography}{9}
+  \bibitem{cpp17} ISO/IEC 14882:2017, Programming Languages --- C++.
+  \bibitem{sqlite} SQLite Documentation, \url{https://www.sqlite.org/docs.html}.
+  \bibitem{plantuml} PlantUML Documentation, \url{https://plantuml.com/}.
+  \bibitem{googlecpp} Google C++ Style Guide,
+    \url{https://google.github.io/styleguide/cppguide.html}.
+\end{thebibliography}
+
+\end{document}
