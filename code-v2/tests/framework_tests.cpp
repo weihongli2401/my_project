@@ -318,6 +318,18 @@ int main() {
                       "注册员工账户");
                 auto daveLogin = services.auth().login({"dave", "Dave@123"});
                 check(daveLogin.hasValue(), "注册账户可登录");
+                auto registerBoss = services.auth().registerUser(
+                    {"malicious", "Malicious@123", domain::Role::Boss});
+                check(!registerBoss &&
+                          registerBoss.error().code ==
+                              core::ErrorCode::PermissionDenied,
+                      "公开注册不能创建老板账户");
+                auto registerFinance = services.auth().registerUser(
+                    {"malicious2", "Malicious@123", domain::Role::Finance});
+                check(!registerFinance &&
+                          registerFinance.error().code ==
+                              core::ErrorCode::PermissionDenied,
+                      "公开注册不能创建财务账户");
 
                 auto financeList = services.admin().listUsers(financeUser);
                 check(!financeList &&

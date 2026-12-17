@@ -1064,7 +1064,7 @@ SqliteUnitOfWork::SqliteUnitOfWork(sqlite3* database)
 
 SqliteUnitOfWork::~SqliteUnitOfWork() {
     if (active_) {
-        (void)rollback();
+        (void)SqliteUnitOfWork::rollback();
     }
 }
 

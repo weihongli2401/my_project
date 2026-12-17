@@ -1,0 +1,42 @@
+name: C++ Build and Test
+
+# 触发条件：向 main 分支 push，或向 main 分支发起 Pull Request。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    # 项目使用 Windows 控制台 API，因此选择 Windows runner。
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2 and C++ toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-make
+            mingw-w64-x86_64-sqlite3
+
+      # 若仓库根目录包含 code-v2 子目录，则自动进入该目录；否则直接构建当前项目。
+      - name: Build application
+        run: |
+          if [ -d "code-v2" ]; then cd code-v2; fi
+          mingw32-make SQLITE_CFLAGS="-IC:/msys64/mingw64/include" SQLITE_LIBS="-LC:/msys64/mingw64/lib -lsqlite3"
+
+      - name: Run unit and integration tests
+        run: |
+          if [ -d "code-v2" ]; then cd code-v2; fi
+          mingw32-make test SQLITE_CFLAGS="-IC:/msys64/mingw64/include" SQLITE_LIBS="-LC:/msys64/mingw64/lib -lsqlite3"

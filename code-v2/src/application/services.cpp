@@ -398,6 +398,11 @@ core::Result<domain::User> AuthService::registerUser(
     if (!password) {
         return core::Result<domain::User>::failure(password.error());
     }
+    if (request.role != domain::Role::Employee) {
+        return core::fail<domain::User>(
+            core::ErrorCode::PermissionDenied,
+            "公开注册只允许创建员工账户；老板和财务账户请由老板创建。");
+    }
 
     return inTransaction<domain::User>(
         unitOfWorkFactory_,
